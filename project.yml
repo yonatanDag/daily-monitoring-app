@@ -1,0 +1,73 @@
+name: MyTasks
+options:
+  bundleIdPrefix: com.hamesimot
+  developmentLanguage: he
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    # The only place where the identifiers are written.
+    # A free Apple account may register 10 app IDs in 7 days, so do not change them.
+    APP_BUNDLE_ID: com.hamesimot.tasks
+    APP_GROUP_ID: group.com.hamesimot.tasks
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+
+targets:
+  MyTasks:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: MyTasksWidget
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: המשימות
+        CFBundleDevelopmentRegion: he
+        CFBundleLocalizations: [he]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        AppGroupID: $(APP_GROUP_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        CODE_SIGN_ENTITLEMENTS: Config/Shared.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    scheme:
+      testTargets: [MyTasksTests]
+
+  MyTasksWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    info:
+      path: Generated/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: המשימות
+        CFBundleDevelopmentRegion: he
+        CFBundleLocalizations: [he]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widget
+        CODE_SIGN_ENTITLEMENTS: Config/Shared.entitlements
+
+  MyTasksTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES

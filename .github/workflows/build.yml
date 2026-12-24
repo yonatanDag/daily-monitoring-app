@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Generate the project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Test
+        run: |
+          xcodebuild test -project MyTasks.xcodeproj -scheme MyTasks \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
+            -derivedDataPath build/simulator
+
+      - name: Build for a device, signing off
+        run: |
+          xcodebuild build -project MyTasks.xcodeproj -scheme MyTasks -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package the .ipa
+        run: bash scripts/package-ipa.sh build/device/Build/Products/Release-iphoneos/MyTasks.app build/MyTasks.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MyTasks-ipa
+          path: build/MyTasks.ipa
+          if-no-files-found: error
+
+      # Shows that the app starts. It must not block the .ipa.
+      - name: Screenshots
+        continue-on-error: true
+        run: |
+          mkdir -p build/screens
+          phone="$(xcrun simctl create shots 'iPhone 12 Pro Max' com.apple.CoreSimulator.SimRuntime.iOS-26-5)"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" build/simulator/Build/Products/Debug-iphonesimulator/MyTasks.app
+          for look in light dark; do
+            xcrun simctl ui "$phone" appearance "$look"
+            xcrun simctl launch --terminate-running-process "$phone" com.hamesimot.tasks
+            sleep 8
+            xcrun simctl io "$phone" screenshot "build/screens/$look.png"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: screenshots
+          path: build/screens
+          if-no-files-found: warn

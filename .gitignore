@@ -1,0 +1,12 @@
+design/
+reference/
+.DS_Store
+*.xcodeproj
+build/
+*.ipa
+*.mobileprovision
+*.p12
+.env*
+Generated/
+.claude/settings.local.json
+CLAUDE.md
