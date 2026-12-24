@@ -25,8 +25,8 @@ extension Color {
     }
 }
 
-enum HebrewDate {
-    private static let days = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]
+enum DateText {
+    private static let days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
     static func weekday(_ date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
         days[calendar.component(.weekday, from: date) - 1]

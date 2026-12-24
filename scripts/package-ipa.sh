@@ -28,10 +28,6 @@ for bundle in "$app"/PlugIns/*.appex "$app"; do
     echo "::error::$(basename "$bundle") needs a display name in English letters and digits"
     exit 1
   fi
-  if ! plutil -p "$bundle/he.lproj/InfoPlist.strings" | grep -q CFBundleDisplayName; then
-    echo "::error::$(basename "$bundle") has no Hebrew display name"
-    exit 1
-  fi
   codesign --force --sign - --entitlements "$work/app.entitlements" --generate-entitlement-der "$bundle"
   codesign -d --entitlements - --xml "$bundle" 2>/dev/null > "$work/check.plist"
   if ! grep -q "<string>$group</string>" "$work/check.plist"; then

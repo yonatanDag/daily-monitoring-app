@@ -1,7 +1,7 @@
 name: MyTasks
 options:
   bundleIdPrefix: com.hamesimot
-  developmentLanguage: he
+  developmentLanguage: en
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -14,7 +14,7 @@ settings:
     APP_GROUP_ID: group.com.hamesimot.tasks
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.0.1"
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "3"
     TARGETED_DEVICE_FAMILY: "1"
 
 targets:
@@ -28,10 +28,9 @@ targets:
       path: Generated/App-Info.plist
       properties:
         # AltStore registers this name with Apple, which accepts only English letters and digits.
-        # The iPhone shows the Hebrew name from he.lproj/InfoPlist.strings.
-        CFBundleDisplayName: MyTasks
-        CFBundleDevelopmentRegion: he
-        CFBundleLocalizations: [he]
+        CFBundleDisplayName: Tasks
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -53,8 +52,8 @@ targets:
       path: Generated/Widget-Info.plist
       properties:
         CFBundleDisplayName: Widget
-        CFBundleDevelopmentRegion: he
-        CFBundleLocalizations: [he]
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupID: $(APP_GROUP_ID)

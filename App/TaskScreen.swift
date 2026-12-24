@@ -11,7 +11,7 @@ struct TaskScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("השבוע")
+                Text("This Week")
                     .font(.largeTitle.weight(.heavy))
                     .foregroundStyle(Color.mainText)
                     .accessibilityAddTraits(.isHeader)
@@ -48,25 +48,26 @@ struct TaskScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(task.title)
-        .accessibilityValue(task.isDone ? "בוצע" : "לא בוצע")
-        .accessibilityHint(task.isDone ? "ביטול הסימון" : "סימון כבוצע")
+        .accessibilityValue(task.isDone ? "Done" : "Not done")
+        .accessibilityHint(task.isDone ? "Marks as not done" : "Marks as done")
     }
 
     /// Only for milestone 0. Remove it once sharing is proven.
     private var diagnostics: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Text("Build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")")
             if let group = store.group {
-                Text("App Group: התקבל")
+                Text("App Group: received")
                 Text(verbatim: group.identifier)
                 Text(verbatim: group.container.lastPathComponent)
             } else {
-                Text("App Group: לא התקבל. האפליקציה והווידג'ט לא חולקים מידע.")
+                Text("App Group: not received. The app and the widget do not share data.")
             }
             if let date = task.changedAt, let writer = task.changedBy {
-                Text("שינוי אחרון: \(writer == .widget ? "מהווידג'ט" : "מהאפליקציה"), \(date.formatted(date: .omitted, time: .standard))")
+                Text("Last change: \(writer == .widget ? "from the widget" : "from the app"), \(date.formatted(date: .omitted, time: .standard))")
             }
             if let problem {
-                Text("שגיאה: \(problem)")
+                Text("Error: \(problem)")
             }
         }
         .font(.footnote)

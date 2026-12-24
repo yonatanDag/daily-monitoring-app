@@ -12,12 +12,10 @@ struct TasksWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.tasks, provider: TaskProvider()) { entry in
             MediumWidgetView(entry: entry)
-                .environment(\.layoutDirection, .rightToLeft)
-                .environment(\.locale, Locale(identifier: "he_IL"))
                 .containerBackground(Color.card, for: .widget)
         }
-        .configurationDisplayName("המשימות שלי")
-        .description("סימון משימה בלי לפתוח את האפליקציה")
+        .configurationDisplayName("My Tasks")
+        .description("Mark a task done without opening the app")
         .supportedFamilies([.systemMedium])
     }
 }
@@ -67,14 +65,14 @@ struct MediumWidgetView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(HebrewDate.weekday(entry.date))
+                Text(DateText.weekday(entry.date))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.accent)
-                Text(HebrewDate.day(entry.date))
+                Text(DateText.day(entry.date))
                     .font(.system(size: 42, weight: .bold))
                     .foregroundStyle(Color.mainText)
                 Spacer(minLength: 0)
-                Text(entry.task.isDone ? "הכול בוצע" : "נשארה 1")
+                Text(entry.task.isDone ? "All done" : "1 left")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Color.mainText)
                 ProgressView(value: entry.task.isDone ? 1 : 0)
@@ -89,7 +87,7 @@ struct MediumWidgetView: View {
                 row
                 Spacer(minLength: 0)
                 if let problem = entry.problem {
-                    Text(problem == .notShared ? "אין App Group: לא משותף עם האפליקציה" : "לא ניתן לקרוא את המשימה")
+                    Text(problem == .notShared ? "No App Group: not shared with the app" : "The task could not be read")
                         .font(.caption2)
                         .foregroundStyle(Color.secondText)
                 }
@@ -106,7 +104,7 @@ struct MediumWidgetView: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(entry.task.isDone ? "ביטול הסימון: \(entry.task.title)" : "סימון כבוצע: \(entry.task.title)")
+            .accessibilityLabel(entry.task.isDone ? "Mark as not done: \(entry.task.title)" : "Mark as done: \(entry.task.title)")
 
             Text(entry.task.title)
                 .font(.subheadline.weight(.medium))
