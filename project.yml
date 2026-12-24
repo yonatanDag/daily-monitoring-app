@@ -14,7 +14,7 @@ settings:
     APP_GROUP_ID: group.com.hamesimot.tasks
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.0.1"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1"
 
 targets:
@@ -27,7 +27,9 @@ targets:
     info:
       path: Generated/App-Info.plist
       properties:
-        CFBundleDisplayName: המשימות
+        # AltStore registers this name with Apple, which accepts only English letters and digits.
+        # The iPhone shows the Hebrew name from he.lproj/InfoPlist.strings.
+        CFBundleDisplayName: MyTasks
         CFBundleDevelopmentRegion: he
         CFBundleLocalizations: [he]
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -50,7 +52,7 @@ targets:
     info:
       path: Generated/Widget-Info.plist
       properties:
-        CFBundleDisplayName: המשימות
+        CFBundleDisplayName: Widget
         CFBundleDevelopmentRegion: he
         CFBundleLocalizations: [he]
         CFBundleShortVersionString: $(MARKETING_VERSION)

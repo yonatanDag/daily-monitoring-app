@@ -22,6 +22,16 @@ plutil -lint "$work/app.entitlements"
 
 # The inner bundle first: signing the app seals what is inside it.
 for bundle in "$app"/PlugIns/*.appex "$app"; do
+  # AltStore drops other characters from the name, and Apple rejects what is left when it is blank.
+  name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$bundle/Info.plist")"
+  if ! LC_ALL=C grep -Eq '^[A-Za-z0-9 ]*[A-Za-z0-9][A-Za-z0-9 ]*$' <<< "$name"; then
+    echo "::error::$(basename "$bundle") needs a display name in English letters and digits"
+    exit 1
+  fi
+  if ! plutil -p "$bundle/he.lproj/InfoPlist.strings" | grep -q CFBundleDisplayName; then
+    echo "::error::$(basename "$bundle") has no Hebrew display name"
+    exit 1
+  fi
   codesign --force --sign - --entitlements "$work/app.entitlements" --generate-entitlement-der "$bundle"
   codesign -d --entitlements - --xml "$bundle" 2>/dev/null > "$work/check.plist"
   if ! grep -q "<string>$group</string>" "$work/check.plist"; then
