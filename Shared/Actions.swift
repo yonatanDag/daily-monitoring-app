@@ -44,6 +44,13 @@ extension AppData {
         }
     }
 
+    mutating func setInWidget(_ id: String, _ isShown: Bool) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }),
+              isShown != (tasks[index].widgetOrder != nil) else { return }
+        // A newly chosen task goes last.
+        tasks[index].widgetOrder = isShown ? (tasks.compactMap(\.widgetOrder).max() ?? -1) + 1 : nil
+    }
+
     /// Puts back an earlier copy of a task, also when it was deleted.
     mutating func restore(_ task: TaskItem) {
         if let index = tasks.firstIndex(where: { $0.id == task.id }) {

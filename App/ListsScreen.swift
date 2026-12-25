@@ -213,16 +213,24 @@ struct ListEditor: View {
 }
 
 struct SettingsScreen: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
+                Section("ווידג'ט") {
+                    NavigationLink {
+                        WidgetTasksScreen(isPushed: true)
+                    } label: {
+                        LabeledContent("מה יופיע בווידג'ט", value: model.data.widgetMode == .chosen ? "מה שבחרתי" : "אוטומטי")
+                    }
+                }
                 LabeledContent("גרסה", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
             }
             .navigationTitle("הגדרות")
             .toolbar { Button("סיום") { dismiss() } }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
     }
 }

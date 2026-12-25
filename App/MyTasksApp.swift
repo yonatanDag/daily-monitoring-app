@@ -6,12 +6,20 @@ struct MyTasksApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            content
                 .environment(model)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he_IL"))
                 .environment(\.calendar, .gregorianHere)
                 .tint(Color.accent)
         }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if DEBUG
+        if Demo.showsWidgets { DemoWidgets() } else { RootView() }
+        #else
+        RootView()
+        #endif
     }
 }

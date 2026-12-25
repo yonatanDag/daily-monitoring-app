@@ -1,0 +1,288 @@
+import SwiftUI
+import WidgetKit
+
+/// Everything a widget needs for drawing. The app draws the same views for the screenshots of the build.
+struct WidgetState {
+    var data = AppData()
+    var today: Day
+    var content: WidgetContent
+    var problem: String?
+
+    var message: String? {
+        problem ?? (content.left > 0 ? nil : content.total == 0 ? "אין משימות" : "הכול בוצע")
+    }
+}
+
+/// A tap on a circle finishes the task. A tap on a task opens it in the app, and anywhere else opens the app.
+struct TaskWidgetView: View {
+    let state: WidgetState
+    let family: WidgetFamily
+
+    var body: some View {
+        switch family {
+        case .systemSmall: SmallView(state: state)
+        case .systemLarge: LargeView(state: state)
+        case .accessoryCircular: CircularView(state: state)
+        case .accessoryRectangular: RectangularView(state: state)
+        case .accessoryInline: InlineView(state: state)
+        default: MediumView(state: state)
+        }
+    }
+}
+
+// MARK: Home Screen
+
+private struct SmallView: View {
+    let state: WidgetState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Weekday(day: state.today)
+                Spacer(minLength: 4)
+                if state.content.left > 0 {
+                    Text(HebrewText.left(state.content.left))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.secondText)
+                }
+            }
+            DayNumber(day: state.today)
+            Spacer(minLength: 0)
+            if let message = state.message {
+                Message(text: message)
+            } else if let task = state.content.next {
+                HStack(spacing: 0) {
+                    FinishButton(task: task, color: state.data.color(ofList: task.listID), size: 26)
+                        .frame(width: 44, height: 56)
+                        .padding(.leading, -9)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(task.title)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.mainText)
+                            .lineLimit(2)
+                        When(task: task, today: state.today)
+                    }
+                }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        // The whole small widget is one link, to the task it shows.
+        .widgetURL(state.content.next.flatMap { TaskLink.url($0.id) })
+    }
+}
+
+private struct MediumView: View {
+    let state: WidgetState
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
+                Weekday(day: state.today)
+                DayNumber(day: state.today)
+                Spacer(minLength: 0)
+                if state.problem == nil {
+                    Text(HebrewText.left(state.content.left))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.mainText)
+                    ProgressView(value: state.content.share)
+                        .tint(Color.accent)
+                        .accessibilityHidden(true)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.vertical, 6)
+            .frame(width: 66, alignment: .leading)
+
+            Rows(state: state, count: 4, height: 36)
+        }
+        .padding(.vertical, -6)
+    }
+}
+
+private struct LargeView: View {
+    let state: WidgetState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(state.content.title)
+                    .font(.title2.weight(.heavy))
+                    .foregroundStyle(Color.mainText)
+                Spacer()
+                if state.content.left > 0 {
+                    Text(HebrewText.left(state.content.left))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.secondText)
+                }
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            Rows(state: state, count: 8, height: 37)
+        }
+    }
+}
+
+/// Rows keep their height, and missing ones leave their place empty.
+private struct Rows: View {
+    let state: WidgetState
+    let count: Int
+    let height: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let message = state.message {
+                Message(text: message).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ForEach(state.content.tasks.prefix(count)) { row($0) }
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func row(_ task: TaskItem) -> some View {
+        HStack(spacing: 0) {
+            FinishButton(task: task, color: state.data.color(ofList: task.listID), size: 24)
+                .frame(width: 44)
+            if let url = TaskLink.url(task.id) {
+                Link(destination: url) { text(task) }
+            } else {
+                text(task)
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func text(_ task: TaskItem) -> some View {
+        HStack(spacing: 6) {
+            Text(task.title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.mainText)
+            Spacer(minLength: 0)
+            When(task: task, today: state.today).layoutPriority(1)
+        }
+        .lineLimit(1)
+        .frame(maxHeight: .infinity)
+        .contentShape(.rect)
+    }
+}
+
+private struct FinishButton: View {
+    let task: TaskItem
+    let color: Color
+    let size: Double
+
+    var body: some View {
+        Button(intent: FinishTaskIntent(task)) {
+            DoneCircle(isDone: false, color: color, size: size)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("סימון כבוצע: \(task.title)")
+    }
+}
+
+private struct Weekday: View {
+    let day: Day
+
+    var body: some View {
+        Text(HebrewText.weekday(day))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.accent)
+            .widgetAccentable()
+    }
+}
+
+private struct DayNumber: View {
+    let day: Day
+
+    var body: some View {
+        Text(String(day.parts.day))
+            .font(.system(size: 42, weight: .bold))
+            .foregroundStyle(Color.mainText)
+    }
+}
+
+private struct When: View {
+    let task: TaskItem
+    let today: Day
+
+    var body: some View {
+        if let when = HebrewText.when(task, today: today) {
+            Text(when)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(task.isNow(today) ? Color.accent : Color.secondText)
+        }
+    }
+}
+
+private struct Message: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color.secondText)
+            .lineLimit(3)
+    }
+}
+
+// MARK: Lock Screen
+
+private struct CircularView: View {
+    let state: WidgetState
+
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground().clipShape(.circle)
+            Circle().inset(by: 3).stroke(.primary.opacity(0.3), lineWidth: 6)
+            Circle().inset(by: 3).trim(from: 0, to: state.content.share)
+                .stroke(.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+            if state.problem != nil {
+                Image(systemName: "exclamationmark")
+            } else if state.content.left == 0 {
+                Image(systemName: "checkmark").font(.title3.weight(.bold))
+            } else {
+                Text("\(state.content.left)").font(.title2.weight(.bold)).minimumScaleFactor(0.6)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.message ?? HebrewText.left(state.content.left))
+    }
+}
+
+private struct RectangularView: View {
+    let state: WidgetState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let message = state.message {
+                Text(message).font(.headline)
+            } else if let task = state.content.next {
+                Text(["הבאה", HebrewText.when(task, today: state.today)].compactMap(\.self).joined(separator: ", "))
+                    .font(.headline)
+                    .lineLimit(1)
+                    .widgetAccentable()
+                Text(task.title)
+                    .font(.subheadline)
+                    .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .widgetURL(state.content.next.flatMap { TaskLink.url($0.id) })
+    }
+}
+
+private struct InlineView: View {
+    let state: WidgetState
+
+    var body: some View {
+        Text(state.message ?? "\(HebrewText.left(state.content.left)), \(state.content.title)")
+    }
+}

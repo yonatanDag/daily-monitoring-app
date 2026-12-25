@@ -1,0 +1,35 @@
+#if DEBUG
+import SwiftUI
+import WidgetKit
+
+/// The widgets at the sizes of a 428 x 926 phone, for the screenshots of the build.
+struct DemoWidgets: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let state = WidgetState(
+            data: model.data, today: model.today, content: WidgetContent(data: model.data, today: model.today))
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 24) {
+                card(state, .systemSmall, 170, 170)
+                VStack(alignment: .leading) {
+                    TaskWidgetView(state: state, family: .accessoryInline)
+                    TaskWidgetView(state: state, family: .accessoryRectangular).frame(width: 172, height: 76)
+                    TaskWidgetView(state: state, family: .accessoryCircular).frame(width: 76, height: 76)
+                }
+            }
+            card(state, .systemMedium, 364, 170)
+            card(state, .systemLarge, 364, 382)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.control)
+    }
+
+    private func card(_ state: WidgetState, _ family: WidgetFamily, _ width: Double, _ height: Double) -> some View {
+        TaskWidgetView(state: state, family: family)
+            .padding(16)
+            .frame(width: width, height: height)
+            .background(Color.card, in: .rect(cornerRadius: 26))
+    }
+}
+#endif

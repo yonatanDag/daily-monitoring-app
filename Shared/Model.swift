@@ -76,6 +76,13 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     /// The days on which a repeating task was done.
     var log: [Day] = []
     var createdAt = Date.now
+    /// The place among the tasks chosen for the widget, or nil. Kept on this phone only.
+    /// Optional, so files saved before milestone 2 can still be read.
+    var widgetOrder: Int?
+}
+
+enum WidgetMode: String, Codable, Sendable {
+    case automatic, chosen
 }
 
 struct TaskList: Codable, Hashable, Identifiable, Sendable {
@@ -91,6 +98,8 @@ struct AppData: Codable, Equatable, Sendable {
     var version = AppData.currentVersion
     var tasks: [TaskItem] = []
     var lists: [TaskList] = []
+    /// nil means automatic.
+    var widgetMode: WidgetMode?
 
     func task(_ id: String) -> TaskItem? {
         tasks.first { $0.id == id }

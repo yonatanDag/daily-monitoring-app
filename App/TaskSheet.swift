@@ -51,6 +51,17 @@ struct TaskSheet: View {
                     ValueRow(name: "חזרה", value: HebrewText.repeats(draft.repeats))
                 }
                 .buttonStyle(.plain)
+                Toggle("להציג בווידג'ט", isOn: inWidget)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.mainText)
+                    .tint(Color.accent)
+                    .padding(.horizontal, 18)
+            }
+            if inWidget.wrappedValue, model.data.widgetMode != .chosen {
+                Text("הווידג'ט מציג עכשיו משימות באופן אוטומטי. אפשר לעבור ל\"אני בוחר\" בהגדרות.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.secondText)
+                    .padding(.horizontal, 18)
             }
 
             Text("צעדים")
@@ -157,6 +168,10 @@ struct TaskSheet: View {
         }
     }
 
+    private var inWidget: Binding<Bool> {
+        Binding { draft.widgetOrder != nil } set: { draft.widgetOrder = $0 ? original.widgetOrder ?? .max : nil }
+    }
+
     private func addStep() {
         let title = QuickText.clean(newStep)
         guard !title.isEmpty else { return }
@@ -179,6 +194,7 @@ struct TaskSheet: View {
             if new.time != old.time { data.tasks[index].time = new.time }
             if new.repeats != old.repeats { data.tasks[index].repeats = new.repeats }
             if new.steps != old.steps { data.tasks[index].steps = new.steps }
+            if new.widgetOrder != old.widgetOrder { data.setInWidget(old.id, new.widgetOrder != nil) }
         }
         if saved { dismiss() }
     }

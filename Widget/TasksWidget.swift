@@ -10,156 +10,83 @@ struct TasksWidgetBundle: WidgetBundle {
 
 struct TasksWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetKind.tasks, provider: TaskProvider()) { entry in
-            MediumWidgetView(entry: entry)
+        AppIntentConfiguration(kind: WidgetKind.tasks, intent: WidgetSettingsIntent.self, provider: TaskProvider()) { entry in
+            EntryView(entry: entry)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he_IL"))
                 .containerBackground(Color.card, for: .widget)
         }
         .configurationDisplayName("המשימות שלי")
         .description("סימון משימות בלי לפתוח את האפליקציה")
-        .supportedFamilies([.systemMedium])
+        .supportedFamilies([
+            .systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline,
+        ])
+    }
+}
+
+private struct EntryView: View {
+    let entry: TaskEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        TaskWidgetView(state: entry.state, family: family)
     }
 }
 
 struct TaskEntry: TimelineEntry {
     let date: Date
-    var data = AppData()
-    var problem: String?
+    let state: WidgetState
 
-    var today: Day { Day(date) }
-    var plan: WeekPlan { WeekPlan(tasks: data.tasks, week: today.weekStart, today: today) }
+    init(date: Date, data: AppData, settings: WidgetSettingsIntent, problem: String? = nil) {
+        self.date = date
+        let today = Day(date)
+        state = WidgetState(
+            data: data,
+            today: today,
+            content: WidgetContent(
+                data: data, today: today, show: settings.show.value, lists: settings.lists(in: data), order: settings.order.value),
+            problem: problem)
+    }
 
     /// Invented tasks for the widget gallery.
-    static func sample(_ date: Date) -> TaskEntry {
-        let today = Day(date)
-        return TaskEntry(date: date, data: AppData(tasks: [
+    static func sample() -> TaskEntry {
+        let today = Day(.now)
+        let data = AppData(tasks: [
             TaskItem(title: "להשקות את העציצים", schedule: .day(today), time: ClockTime(hour: 18, minute: 0)),
             TaskItem(title: "לקרוא פרק בספר", schedule: .week(today.weekStart)),
-        ]))
+            TaskItem(title: "לסדר את המדפים", schedule: .week(today.weekStart), isDone: true, doneOn: today),
+        ])
+        return TaskEntry(date: .now, data: data, settings: WidgetSettingsIntent())
     }
 }
 
-struct TaskProvider: TimelineProvider {
+struct TaskProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> TaskEntry {
-        .sample(.now)
+        .sample()
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (TaskEntry) -> Void) {
-        completion(context.isPreview ? .sample(.now) : entry(at: .now))
+    func snapshot(for settings: WidgetSettingsIntent, in context: Context) async -> TaskEntry {
+        context.isPreview ? .sample() : entries(settings)[0]
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<TaskEntry>) -> Void) {
-        let now = entry(at: .now)
-        let calendar = Calendar.gregorianHere
-        var entries = [now]
-        // At midnight the date changes, and with it what belongs to today.
-        if let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now.date)) {
-            entries.append(TaskEntry(date: midnight, data: now.data, problem: now.problem))
-        }
-        completion(Timeline(entries: entries, policy: .atEnd))
+    func timeline(for settings: WidgetSettingsIntent, in context: Context) async -> Timeline<TaskEntry> {
+        Timeline(entries: entries(settings), policy: .atEnd)
     }
 
-    private func entry(at date: Date) -> TaskEntry {
+    /// Now, and at midnight: the date changes then, and with it what belongs to today.
+    private func entries(_ settings: WidgetSettingsIntent) -> [TaskEntry] {
         let store = TaskStore.current()
-        guard store.isShared else { return TaskEntry(date: date, problem: "אין אחסון משותף עם האפליקציה") }
-        do {
-            return TaskEntry(date: date, data: try store.load())
-        } catch {
-            return TaskEntry(date: date, problem: "לא ניתן לקרוא את המשימות")
+        var data = AppData()
+        var problem: String?
+        if store.isShared {
+            do { data = try store.load() } catch { problem = "לא ניתן לקרוא את המשימות" }
+        } else {
+            problem = "אין אחסון משותף עם האפליקציה"
         }
-    }
-}
-
-/// A tap on a circle finishes the task. A tap on a task opens it in the app, and anywhere else opens the app.
-struct MediumWidgetView: View {
-    let entry: TaskEntry
-
-    var body: some View {
-        let plan = entry.plan
-        HStack(alignment: .top, spacing: 4) {
-            summary(plan)
-            VStack(alignment: .leading, spacing: 0) {
-                if let problem = entry.problem {
-                    message(problem)
-                } else if plan.left == 0 {
-                    message(plan.total == 0 ? "השבוע עוד ריק" : "הכול בוצע")
-                } else {
-                    ForEach(plan.open.prefix(4)) { row($0) }
-                    Spacer(minLength: 0)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        let calendar = Calendar.gregorianHere
+        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: .now))
+        return [.now, midnight].compactMap(\.self).map {
+            TaskEntry(date: $0, data: data, settings: settings, problem: problem)
         }
-        .padding(.vertical, -6)
-    }
-
-    private func summary(_ plan: WeekPlan) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(HebrewText.weekday(entry.today))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.accent)
-            Text(String(entry.today.parts.day))
-                .font(.system(size: 42, weight: .bold))
-                .foregroundStyle(Color.mainText)
-            Spacer(minLength: 0)
-            if entry.problem == nil {
-                Text(HebrewText.left(plan.left))
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Color.mainText)
-                ProgressView(value: plan.share)
-                    .tint(Color.accent)
-                    .accessibilityHidden(true)
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.vertical, 6)
-        .frame(width: 66, alignment: .leading)
-    }
-
-    private func message(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Color.secondText)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func row(_ task: TaskItem) -> some View {
-        HStack(spacing: 0) {
-            Button(intent: FinishTaskIntent(task)) {
-                DoneCircle(isDone: false, color: entry.data.color(ofList: task.listID), size: 24)
-                    .frame(width: 44)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("סימון כבוצע: \(task.title)")
-
-            if let url = TaskLink.url(task.id) {
-                Link(destination: url) { text(task) }
-            } else {
-                text(task)
-            }
-        }
-        .frame(height: 36)
-    }
-
-    private func text(_ task: TaskItem) -> some View {
-        HStack(spacing: 6) {
-            Text(task.title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.mainText)
-            Spacer(minLength: 0)
-            if let when = HebrewText.when(task, today: entry.today) {
-                Text(when)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(task.isNow(entry.today) ? Color.accent : Color.secondText)
-                    .layoutPriority(1)
-            }
-        }
-        .lineLimit(1)
-        .frame(maxHeight: .infinity)
-        .contentShape(.rect)
     }
 }

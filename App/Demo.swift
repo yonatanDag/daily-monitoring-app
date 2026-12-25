@@ -6,6 +6,7 @@ import Foundation
 enum Demo {
     private static let screen = UserDefaults.standard.string(forKey: "demo")
 
+    static var showsWidgets: Bool { screen == "widgets" }
     static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00" : "" }
 
     static func model() -> AppModel? {
@@ -28,6 +29,7 @@ enum Demo {
         case "list": (model.tab, model.listPath) = (.lists, ["home"])
         case "day": model.selectedDay = today - 2
         case "add": model.sheet = .add
+        case "choose": model.sheet = .widget
         case "task": model.sheet = .task("table")
         default: break
         }
@@ -63,6 +65,10 @@ enum Demo {
         ]
         if !allDone {
             data.tasks.append(task("tent", "לבדוק את האוהל", "trip", .unplanned))
+        }
+        if screen == "choose" {
+            data.widgetMode = .chosen
+            for id in ["table", "readme", "gift"] { data.setInWidget(id, true) }
         }
         data.tasks[0].note = "לשאול על מקום ליד החלון."
         data.tasks[0].steps = [Step(title: "לברר שעות פתיחה", isDone: true), Step(title: "להתקשר")]

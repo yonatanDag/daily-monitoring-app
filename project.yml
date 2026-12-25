@@ -14,14 +14,14 @@ settings:
     APP_GROUP_ID: group.com.hamesimot.tasks
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "5"
+    CURRENT_PROJECT_VERSION: "6"
     TARGETED_DEVICE_FAMILY: "1"
 
 targets:
   MyTasks:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources: [App, Shared, WidgetViews]
     dependencies:
       - target: MyTasksWidget
     info:
@@ -51,7 +51,7 @@ targets:
   MyTasksWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared]
+    sources: [Widget, Shared, WidgetViews]
     info:
       path: Generated/Widget-Info.plist
       properties:

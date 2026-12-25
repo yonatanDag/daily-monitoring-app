@@ -10,6 +10,7 @@ final class AppModel {
         case add
         case task(String)
         case plan
+        case widget
 
         var id: Self { self }
     }
@@ -83,6 +84,13 @@ final class AppModel {
         data.tasks
             .filter { $0.listID == id && $0.isDone && !justDone.contains($0.id) }
             .sorted { ($0.doneOn ?? today, $0.createdAt) > ($1.doneOn ?? today, $1.createdAt) }
+    }
+
+    /// This week's tasks first, then all the others.
+    var tasksForWidget: [TaskItem] {
+        let week = WeekPlan(tasks: data.tasks, week: today, today: today).open
+        let ids = Set(week.map(\.id))
+        return week + openTasks.filter { !ids.contains($0.id) }.sorted(by: WeekPlan.order)
     }
 
     /// The general list shows only when something is in it.
