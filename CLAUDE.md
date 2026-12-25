@@ -1,0 +1,123 @@
+# המשימות: iPhone tasks app with widgets
+
+A personal weekly task app for one person. SwiftUI and WidgetKit, Hebrew, right to left.
+Target phone: iPhone 12 Pro Max (428 x 926 pt), iOS 26.6.2. The person's computer runs Windows, so there is no local Mac.
+Answer the person in the language they write in. The app's own text is Hebrew.
+
+## Where things stand
+
+- Milestones 0 to 3 are built. The person tested build 9 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget and Edit Widget all work.
+- Installing: free Apple account and AltStore Classic. The app must be renewed every 7 days, with the person's computer on and on the same Wi-Fi.
+- Todoist sync was planned as milestone 4 and dropped. Instead: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
+- One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.
+
+**The private repository.** The pictures of the design and the personal details are not here. They are in the private repository `tasks-app-private`: `design/screens/` (the target for looks), `reference/` and `memory/` (what earlier sessions learned; read `memory/MEMORY.md` first). On the person's computer `design/` and `reference/` are also inside this folder. If it is not reachable, say so and do not guess what is in it.
+
+If a picture and this file disagree, the picture wins for looks and this file wins for behavior.
+
+## Builds
+
+- There is no local compiler. Every push to `main` runs `.github/workflows/build.yml`: the job `test` (unit tests, screenshots) and the job `ipa` (the app for the phone, artifact `Tasks-build<number>`). Both take 15 to 45 minutes on Intel Macs, because arm runners were often not available. Commits that only change `.md` files do not build.
+- Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every build that the person will install.
+- Unsigned builds carry no entitlements by themselves, so `scripts/package-ipa.sh` signs ad hoc with the App Group. AltStore changes the group's name, so `Shared/AppGroup.swift` reads the group that was really granted.
+- `CFBundleDisplayName` stays in English letters: AltStore sends it to Apple, which refuses Hebrew. The Hebrew name comes from `he.lproj/InfoPlist.strings`.
+- Do not change the bundle or group identifiers. A free account allows 10 app IDs in 7 days, and a new group loses the saved tasks.
+- Without a login the GitHub API allows 60 requests an hour. Do not check a build more often than every 4 minutes.
+
+## Repository rules
+
+- The repository is **public**. The person chose this because standard GitHub runners are then free without limit. Everything committed, every build log and every uploaded build can be seen by others.
+- `design/` and `reference/` hold the person's real tasks and lists. They are in `.gitignore` here and belong only in the private repository. Never force-add them, and never copy their contents into code, tests, previews, commit messages or logs.
+- Use invented tasks and lists in tests, previews and screenshots. Real tasks are typed or pasted on the phone, never in code.
+- Never commit a token, an Apple account, a signing file or a device identifier. The app needs none of them to build.
+- Before the first push, and before each later one, look at `git status` and the full diff for personal data. Check that the commit email is GitHub's private "noreply" address.
+- The app icon is the one file that was copied out of `design/`, with the person's approval.
+
+## Structure
+
+- `App/` screens. `Widget/` widgets and intents. `Shared/` model, storage, week rules, reminders, text parsing, colors. `WidgetViews/` the views and the intent that both targets use.
+- Widget and app use the same code in `Shared/` for "which tasks are in this week". Do not write that rule twice.
+
+## Behavior
+
+**Week.** Sunday to Saturday. A task has a day, or a week with no day ("השבוע"), or neither.
+- An open task from an earlier day shows under "היום". An open task from an earlier week moves to the current week. Nothing is shown as a failure.
+- A day's ring is the share of that day's tasks that are done. Tapping a day shows only that day.
+- The round toggle at the top switches between by day and by list, and is remembered.
+
+**Done.** Tapping the circle ticks at once, with a light haptic and an undo. A repeating task moves to its next date.
+Swipe a row to tick it, or to move it to tomorrow.
+
+**Quick add.** Text is read as it is typed: "להתקשר לרופא מחר ב-10:00" gives a title, a day and a time. Words to know: היום, מחר, מחרתיים, ביום ראשון to ביום שישי, בשבת, השבוע, בשבוע הבא, and a time after ב. The detected part turns blue, and the chip under it shows the result, so a wrong guess is easy to fix.
+
+**Widgets.** The size decides how much is shown:
+
+| Size | Shows |
+|---|---|
+| Small | Date, how many are left, the next task |
+| Medium | Date, progress, 4 tasks |
+| Large | "השבוע", how many are left, 8 tasks |
+| Lock Screen | Ring with the number left, next task, one line of text |
+
+- The circle marks a task done without opening the app (App Intents button). **Anywhere else opens our app**, on that task if a task was tapped. Never a browser. This is a firm request.
+- Settings in Edit Widget: what to show (automatic, today, what I chose), list, order. Two widgets can show different things.
+- "What I chose" is the task picker in the app, and the "להציג בווידג'ט" switch in a task. A done task leaves, and the next chosen one moves up.
+- Fewer tasks than rows: keep the row height and leave the rest empty. None: "הכול בוצע".
+- Reload the widget's timeline after each change in the app, and add an entry at midnight.
+
+**Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch.
+
+**Paste a list.** Settings, "הוספת כמה משימות". One task on each line, `name:` starts a list, and days and times are read as in quick add. A preview shows before anything is added.
+
+**Backup.** Settings, "גיבוי". The tasks are saved only on the phone, so a file is the only copy. A restore replaces everything, asks first and can be undone.
+
+**Message for an agent.** A task can be copied as a message. It asks the agent to get approval before sending, paying, booking or deleting, and to return what is left in the form that "הוספת כמה משימות" reads.
+
+## Look
+
+System font. Use Dynamic Type text styles. The pictures use Heebo only because the system font was not available for drawing.
+
+| Token | Light | Dark |
+|---|---|---|
+| Background | `#F2F2F7` | `#000000` |
+| Card | `#FFFFFF` | `#1C1C1E` (`#2C2C2E` on a sheet) |
+| Text | `#000000` | `#FFFFFF` |
+| Second text | `#63636A` | `#A1A1A8` |
+| Line | `#E6E6EB` | `#38383A` |
+| Control fill | `#E4E4EA` | `#3A3A3D` |
+| Ring track | `#DCDCE3` | `#3A3A3D` |
+| Accent | `#0B66E4` | `#4AA3FF` |
+| Text on accent | `#FFFFFF` | `#00182F` |
+| Delete | `#C4281C` | `#FF7A70` |
+
+Seven list colors, light and dark pairs:
+`#0B66E4`/`#4AA3FF`, `#1F7A38`/`#4CC26A`, `#0F766E`/`#3DBFB3`, `#C2410C`/`#FF8A4C`, `#B4236A`/`#FF6FA8`, `#8A5A00`/`#D9A53A`, `#5B5B66`/`#A6A6B0`.
+
+- Side margin 20. Card radius 22. Sheet radius 34. Rows 54 high, 48 in the by-list view. Circles 26 in the app and 24 in widgets.
+- Title 38 heavy. Section title 20 bold. Row 17 medium. Second text 14 to 15.
+- Tap targets at least 44 x 44. In widgets a row is 35 to 39 high, so make the whole start of the row tappable for the circle.
+- Prefer system parts: sheets, lists, swipe actions, haptics, spring animations. Bottom controls use the system glass material.
+- App icon: square, since iOS cuts the corners.
+
+## Right to left
+
+- Set the development language to Hebrew, so the app and the widget lay out right to left whatever the phone's language. Use leading and trailing, never left and right.
+- Titles mix Hebrew, English and numbers ("לקרוא את ה-README עד 10:00"). Test wrapping, the ellipsis and punctuation with such titles.
+- Days run from right to left, Sunday at the right.
+
+## Checks
+
+- Unit tests: week edges (Saturday night to Sunday, new year, clock changes), tasks moving to the next week, repeats, reading text, pasted lists, reminders, backup.
+- Simulator screenshots in the build, light and dark, at 428 x 926, made with invented tasks. Compare them with `design/screens/`, not in the build. The person must download them, since artifacts need a GitHub login.
+- Accessibility: labels on every circle, large text sizes, contrast.
+- On the phone, by the person: tick in the widget and in the app, a reminder on time, a backup and its restore, and no lost task after re-signing on day 7.
+
+## Skills for this project
+
+```
+/plugin marketplace add dpearson2699/swift-ios-skills
+/plugin install swiftui-skills@swift-ios-skills
+/plugin install ios-app-framework-skills@swift-ios-skills
+```
+
+`widgetkit` and `app-intents` are in the second bundle. `apple-design` from emilkowalski/skills is written for the web: use its ideas on motion and feedback, not its code.

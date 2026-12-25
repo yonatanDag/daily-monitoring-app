@@ -9,4 +9,3 @@ build/
 .env*
 Generated/
 .claude/settings.local.json
-CLAUDE.md
