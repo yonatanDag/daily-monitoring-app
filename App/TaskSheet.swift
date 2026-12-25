@@ -6,6 +6,7 @@ struct TaskSheet: View {
     @State private var draft: TaskItem
     @State private var newStep = ""
     @State private var showsTime = false
+    @State private var copied = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @FocusState private var addsStep: Bool
@@ -94,6 +95,20 @@ struct TaskSheet: View {
                 .padding(18)
                 .background(Color.sheetCard, in: .rect(cornerRadius: 22))
 
+            SheetCard {
+                Button {
+                    UIPasteboard.general.string = agentText
+                    copied = true
+                } label: {
+                    ValueRow(name: "הודעה לסוכן", value: copied ? "הועתק" : "העתקה")
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.success, trigger: copied) { _, new in new }
+                ShareLink(item: agentText) { ValueRow(name: "שליחה לאפליקציה אחרת", value: "שיתוף") }
+                    .buttonStyle(.plain)
+            }
+            .onChange(of: draft) { copied = false }
+
             Button("מחיקת המשימה", role: .destructive) {
                 dismiss()
                 model.delete(original)
@@ -132,6 +147,11 @@ struct TaskSheet: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 6)
+    }
+
+    /// The task as it is on the screen, also before saving.
+    private var agentText: String {
+        AgentMessage.text(for: draft, list: model.listName(draft.listID), today: model.today)
     }
 
     // MARK: Editing
