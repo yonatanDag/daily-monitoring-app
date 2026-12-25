@@ -14,8 +14,9 @@ env:
 # The two jobs do not depend on each other, so they run at the same time.
 jobs:
   test:
-    runs-on: macos-26
-    timeout-minutes: 40
+    # Intel: the arm machines are often all taken. Same Xcode, but slower.
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -41,7 +42,7 @@ jobs:
           xcrun simctl install "$phone" build/simulator/Build/Products/Debug-iphonesimulator/MyTasks.app
           shoot() {
             xcrun simctl launch --terminate-running-process "$phone" com.hamesimot.tasks -demo "$1"
-            sleep 5
+            sleep 8
             xcrun simctl io "$phone" screenshot "build/screens/$2-$1.png"
           }
           # The first start is slow.
@@ -63,7 +64,6 @@ jobs:
           if-no-files-found: warn
 
   ipa:
-    # Another group of machines than the tests, with the same Xcode, so a shortage rarely stops both.
     runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
