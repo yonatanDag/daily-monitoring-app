@@ -51,7 +51,7 @@ struct WidgetTasksScreen: View {
     }
 
     private var explanation: String {
-        guard mode.wrappedValue == .chosen else { return "הווידג'ט מציג את המשימות הבאות של השבוע, לפי הסדר." }
+        guard mode.wrappedValue == .chosen else { return "הווידג'ט מציג את כל המשימות הפתוחות, גם בלי מועד, והחשובות ראשונות. הסדר נקבע בעריכת הווידג'ט." }
         let count = model.openTasks.count { $0.widgetOrder != nil }
         let chosen = switch count {
         case 0: "עוד לא נבחרו משימות."

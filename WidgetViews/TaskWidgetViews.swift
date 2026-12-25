@@ -60,7 +60,10 @@ private struct SmallView: View {
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(Color.mainText)
                             .lineLimit(2)
-                        When(task: task, today: state.today)
+                        HStack(spacing: 6) {
+                            When(task: task, today: state.today)
+                            ImportanceBadge(value: task.importance(on: state.today))
+                        }
                     }
                 }
             }
@@ -161,6 +164,7 @@ private struct Rows: View {
                 .foregroundStyle(Color.mainText)
             Spacer(minLength: 0)
             When(task: task, today: state.today).layoutPriority(1)
+            ImportanceBadge(value: task.importance(on: state.today)).layoutPriority(1)
         }
         .lineLimit(1)
         .frame(maxHeight: .infinity)
@@ -278,7 +282,7 @@ private struct RectangularView: View {
             if let message = state.message {
                 Text(message).font(.headline)
             } else if let task = state.content.next {
-                Text(["הבאה", HebrewText.when(task, today: state.today)].compactMap(\.self).joined(separator: ", "))
+                Text(["הבאה", HebrewText.when(task, today: state.today), "חשיבות \(task.importance(on: state.today))"].compactMap(\.self).joined(separator: ", "))
                     .font(.headline)
                     .lineLimit(1)
                     .widgetAccentable()

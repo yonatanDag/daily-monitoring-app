@@ -3,7 +3,7 @@ import Foundation
 /// Which tasks a widget shows. The rule of the week itself is in WeekPlan.
 struct WidgetContent {
     enum Show: Sendable {
-        /// What the app's own setting says: the week, or the chosen tasks.
+        /// What the app's own setting says: all open tasks of now, or the chosen ones.
         case automatic
         case today
         case chosen
@@ -38,7 +38,9 @@ struct WidgetContent {
         switch show {
         case .automatic:
             let plan = WeekPlan(tasks: inLists, week: today, today: today)
-            (title, tasks, doneCount) = ("השבוע", plan.open, plan.done.count)
+            // Tasks without a day come too, so the widget is not empty while something is left to do.
+            let unplanned = inLists.filter { !$0.isDone && $0.schedule == .unplanned }.sorted(by: WeekPlan.order)
+            (title, tasks, doneCount) = (unplanned.isEmpty ? "השבוע" : "המשימות שלי", plan.open + unplanned, plan.done.count)
         case .today:
             let day = WeekPlan(tasks: inLists, week: today, today: today).days[today.weekday]
             (title, tasks, doneCount) = ("היום", day.open, day.doneCount)

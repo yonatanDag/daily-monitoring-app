@@ -23,10 +23,10 @@ final class ImportanceTests: XCTestCase {
         let week = Schedule.week(today.weekStart)
         let data = AppData(tasks: [
             task(1, .day(today), id: "todayLow"), task(nil, week, id: "regular"), task(5, week, id: "top"),
-            task(3, .day(today + 1), id: "tomorrow"),
+            task(3, .day(today + 1), id: "tomorrow"), task(5, id: "topWithoutADay"), task(1, id: "lowWithoutADay"),
         ])
         let content = WidgetContent(data: data, today: today, order: .byImportance)
-        XCTAssertEqual(content.tasks.map(\.id), ["top", "tomorrow", "todayLow", "regular"])
+        XCTAssertEqual(content.tasks.map(\.id), ["top", "topWithoutADay", "tomorrow", "todayLow", "regular", "lowWithoutADay"])
     }
 
     func testOnTheSameDayTimesComeFirstAndThenImportance() {

@@ -16,11 +16,15 @@ final class WidgetContentTests: XCTestCase {
 
     private func ids(_ content: WidgetContent) -> [String] { content.tasks.map(\.id) }
 
-    func testAutomaticIsTheWeek() {
+    func testAutomaticIsTheWeekAndThenTasksWithoutADay() {
         let content = WidgetContent(data: data, today: today)
-        XCTAssertEqual(ids(content), ["late", "today", "week"])
-        XCTAssertEqual(content.left, 3)
-        XCTAssertEqual(content.total, 4)
+        XCTAssertEqual(ids(content), ["late", "today", "week", "someday"])
+        XCTAssertEqual(content.left, 4)
+        XCTAssertEqual(content.total, 5)
+        XCTAssertEqual(content.title, "המשימות שלי")
+        var planned = data
+        planned.tasks.removeAll { $0.id == "someday" }
+        XCTAssertEqual(WidgetContent(data: planned, today: today).title, "השבוע")
     }
 
     func testToday() {
@@ -30,9 +34,9 @@ final class WidgetContentTests: XCTestCase {
     }
 
     func testListAndOrder() {
-        XCTAssertEqual(ids(WidgetContent(data: data, today: today, lists: .only("x"))), ["week"])
+        XCTAssertEqual(ids(WidgetContent(data: data, today: today, lists: .only("x"))), ["week", "someday"])
         XCTAssertEqual(ids(WidgetContent(data: data, today: today, lists: .only(nil))), ["late"])
-        XCTAssertEqual(ids(WidgetContent(data: data, today: today, order: .byList)), ["week", "today", "late"])
+        XCTAssertEqual(ids(WidgetContent(data: data, today: today, order: .byList)), ["week", "someday", "today", "late"])
     }
 
     func testDoneTaskLeavesAndTheNextChosenOneMovesUp() {
@@ -49,7 +53,7 @@ final class WidgetContentTests: XCTestCase {
     func testAutomaticFollowsTheSettingInTheApp() {
         var data = data
         data.setInWidget("week", true)
-        XCTAssertEqual(WidgetContent(data: data, today: today).left, 3)
+        XCTAssertEqual(WidgetContent(data: data, today: today).left, 4)
         data.widgetMode = .chosen
         XCTAssertEqual(ids(WidgetContent(data: data, today: today)), ["week"])
         XCTAssertEqual(ids(WidgetContent(data: data, today: today, show: .today)), ["late", "today"])

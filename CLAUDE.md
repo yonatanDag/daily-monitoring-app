@@ -6,7 +6,7 @@ Answer the person in the language they write in. The app's own text is Hebrew.
 
 ## Where things stand
 
-- Milestones 0 to 3 are built. The person tested builds 9 and 12 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, and the message for an agent all work. Their real tasks are in the app since build 12, so never risk the saved data.
+- Milestones 0 to 3 are built. The person tested builds 9, 12 and 13 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, and the message for an agent all work. Their real tasks are in the app since build 12, so never risk the saved data.
 - Installing: free Apple account and AltStore Classic. The app must be renewed every 7 days, with the person's computer on and on the same Wi-Fi.
 - Todoist sync was planned as milestone 4 and dropped. Instead: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
 - One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.
@@ -56,12 +56,13 @@ Swipe a row to tick it, or to move it to tomorrow.
 |---|---|
 | Small | Date, how many are left, the next task |
 | Medium | Date, progress, 4 tasks |
-| Large | "השבוע", how many are left, 8 tasks |
+| Large | "השבוע" or "המשימות שלי", how many are left, 8 tasks |
 | Lock Screen | Ring with the number left, next task, one line of text |
 
 - The circle marks a task done without opening the app (App Intents button). **Anywhere else opens our app**, on that task if a task was tapped. Never a browser. This is a firm request.
 - Settings in Edit Widget: what to show (automatic, today, what I chose), list, order. Two widgets can show different things.
 - "What I chose" is the task picker in the app, and the "להציג בווידג'ט" switch in a task. A done task leaves, and the next chosen one moves up.
+- Automatic shows every open task of now: this week's, and those without a day. The most important come first, and each row shows its importance. The person asked that the widget is full as long as there are tasks.
 - Fewer tasks than rows: keep the row height and leave the rest empty. None: "הכול בוצע".
 - Reload the widget's timeline after each change in the app, and add an entry at midnight.
 
