@@ -81,6 +81,8 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     var widgetOrder: Int?
     /// Where the rule of a repeating task counts from, when one date of it was moved.
     var repeatsFrom: Day?
+    /// 1 to 5, as the person chose it. nil means that nothing was chosen.
+    var importance: Int?
 }
 
 enum WidgetMode: String, Codable, Sendable {

@@ -150,6 +150,30 @@ struct ScheduleChips: View {
     }
 }
 
+struct ImportanceMenu: View {
+    @Binding var importance: Int?
+    /// The importance now, when a near day raised it.
+    var raised: Int?
+
+    var body: some View {
+        Menu {
+            Picker("חשיבות", selection: $importance) {
+                ForEach(Importance.all, id: \.self) { Text(Importance.name($0)).tag(Optional($0)) }
+                Text("לא נקבעה").tag(Int?.none)
+            }
+        } label: {
+            ValueRow(name: "חשיבות", value: value)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var value: String {
+        guard let importance else { return "לא נקבעה" }
+        guard let raised, raised != importance else { return "\(importance)" }
+        return "\(importance), עכשיו \(raised)"
+    }
+}
+
 /// The list of a task, as a menu.
 struct ListMenu: View {
     @Binding var listID: String?

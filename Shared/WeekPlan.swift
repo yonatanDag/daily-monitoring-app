@@ -62,15 +62,15 @@ struct WeekPlan {
     var total: Int { left + done.count }
     var share: Double { total == 0 ? 0 : Double(done.count) / Double(total) }
 
-    /// Days first, then times, then the order in which they were written.
+    /// Days first, then times, then importance, then the order in which they were written.
     static func order(_ a: TaskItem, _ b: TaskItem) -> Bool {
-        func rank(_ task: TaskItem) -> (Int, Int, Date) {
+        func rank(_ task: TaskItem) -> (Int, Int, Int, Date) {
             let planned = switch task.schedule {
             case .day(let day): day.number
             case .week(let start): (start + 6).number
             case .unplanned: Int.max
             }
-            return (planned, task.time?.minutes ?? Int.max, task.createdAt)
+            return (planned, task.time?.minutes ?? Int.max, -(task.importance ?? Importance.regular), task.createdAt)
         }
         return rank(a) < rank(b)
     }

@@ -8,6 +8,7 @@ struct PastedTasks: Equatable {
         let list: String?
         let schedule: Schedule
         let time: ClockTime?
+        let importance: Int?
     }
 
     static let generalList = "כללי"
@@ -26,9 +27,9 @@ struct PastedTasks: Equatable {
             let found = QuickText(line, today: today, now: now)
             // A line such as "מחר" has nothing left for a name, so it stays as it is.
             if found.title.isEmpty {
-                lines.append(Line(title: line, list: list, schedule: .unplanned, time: nil))
+                lines.append(Line(title: line, list: list, schedule: .unplanned, time: nil, importance: nil))
             } else {
-                lines.append(Line(title: found.title, list: list, schedule: found.schedule ?? .unplanned, time: found.time))
+                lines.append(Line(title: found.title, list: list, schedule: found.schedule ?? .unplanned, time: found.time, importance: found.importance))
             }
         }
     }
@@ -41,14 +42,31 @@ struct PastedTasks: Equatable {
 }
 
 extension AppData {
+    /// An open task with the same name, in the named list if there is one.
+    func openTask(like line: PastedTasks.Line) -> Int? {
+        tasks.firstIndex { task in
+            !task.isDone && QuickText.clean(task.title) == line.title
+                && (line.list == nil || line.list == list(task.listID)?.name ?? PastedTasks.generalList)
+        }
+    }
+
     /// Adds the tasks in their order, and the lists that do not exist yet.
+    /// A task that is already there is not added again. It gets the day and the importance of its line.
     mutating func add(_ pasted: PastedTasks, to listID: String?, at date: Date = .now) {
         for (index, line) in pasted.lines.enumerated() {
+            if let known = openTask(like: line) {
+                if let importance = line.importance { tasks[known].importance = importance }
+                if line.schedule != .unplanned {
+                    reschedule(tasks[known].id, to: line.schedule)
+                    if let time = line.time { tasks[known].time = time }
+                }
+                continue
+            }
             let list = line.list.map { self.listID(named: $0) } ?? listID
             // Tasks sort by the moment they were written.
             tasks.append(TaskItem(
                 title: line.title, listID: list, schedule: line.schedule, time: line.time,
-                createdAt: date.addingTimeInterval(Double(index) / 1000)))
+                createdAt: date.addingTimeInterval(Double(index) / 1000), importance: line.importance))
         }
     }
 

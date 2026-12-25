@@ -5,6 +5,7 @@ enum AgentMessage {
     static func text(for task: TaskItem, list: String, today: Day) -> String {
         var parts = ["אשמח לעזרה במשימה מהרשימה שלי.", "משימה: \(task.title)\nרשימה: \(list)"]
         if let when = when(task, today: today) { parts[1] += "\nמועד: \(when)" }
+        if let importance = task.importance { parts[1] += "\nחשיבות: \(importance) מתוך 5" }
         let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
         if !note.isEmpty { parts.append("פרטים:\n\(note)") }
         if !task.steps.isEmpty {

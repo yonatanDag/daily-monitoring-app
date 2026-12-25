@@ -7,8 +7,11 @@ struct QuickAddSheet: View {
     @State private var listID: String?
     /// Set once a chip was tapped. From then on the text no longer decides.
     @State private var chosen: (schedule: Schedule, time: ClockTime?)?
+    /// Set once the menu was used. From then on the text no longer decides.
+    @State private var choseImportance = false
+    @State private var chosenImportance: Int?
     @State private var showsCalendar = false
-    @ScaledMetric(relativeTo: .body) private var height = 318.0
+    @ScaledMetric(relativeTo: .body) private var height = 373.0
     private let fallback: Schedule
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -31,6 +34,12 @@ struct QuickAddSheet: View {
         return chosen == nil ? parsed.time : chosen?.time
     }
 
+    private var importance: Binding<Int?> {
+        Binding { choseImportance ? chosenImportance : chosen == nil ? parsed.importance : nil } set: {
+            (chosenImportance, choseImportance) = ($0, true)
+        }
+    }
+
     var body: some View {
         SheetFrame(action: "הוספה", isEnabled: !title.isEmpty, onAction: add) {
             QuickTextField(text: $text, found: chosen == nil ? parsed.found : [], onSubmit: add)
@@ -46,7 +55,10 @@ struct QuickAddSheet: View {
                 .padding(18)
                 .background(Color.sheetCard, in: .rect(cornerRadius: 22))
             ScheduleChips(schedule: schedule, time: time, today: model.today, onSelect: select) { showsCalendar = $0 }
-            SheetCard { ListMenu(listID: $listID) }
+            SheetCard {
+                ImportanceMenu(importance: importance)
+                ListMenu(listID: $listID)
+            }
         }
         // As high as its content, right above the keyboard. The calendar needs the whole screen.
         .presentationDetents(showsCalendar ? [.large] : [.height(height), .large])
@@ -54,8 +66,9 @@ struct QuickAddSheet: View {
 
     private func select(_ new: Schedule) {
         let found = parsed
-        if chosen == nil, found.schedule != nil, new != .unplanned {
+        if chosen == nil, found.schedule != nil || found.importance != nil, new != .unplanned {
             // Another day was meant, so the words about the day are not part of the name.
+            importance.wrappedValue = importance.wrappedValue
             chosen = (new, found.time)
             text = found.title
         } else {
@@ -66,7 +79,7 @@ struct QuickAddSheet: View {
 
     private func add() {
         guard !title.isEmpty else { return }
-        let task = TaskItem(title: title, listID: listID, schedule: schedule, time: time)
+        let task = TaskItem(title: title, listID: listID, schedule: schedule, time: time, importance: importance.wrappedValue)
         if model.add(task) { dismiss() }
     }
 }

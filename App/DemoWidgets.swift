@@ -8,7 +8,7 @@ struct DemoWidgets: View {
 
     var body: some View {
         let state = WidgetState(
-            data: model.data, today: model.today, content: WidgetContent(data: model.data, today: model.today))
+            data: model.data, today: model.today, content: WidgetContent(data: model.data, today: model.today, order: .byImportance))
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 24) {
                 card(state, .systemSmall, 170, 170)

@@ -72,6 +72,9 @@ enum Demo {
             for id in ["table", "readme", "gift"] { data.setInWidget(id, true) }
         }
         if screen == "settings" { data.regularTime = ClockTime(hour: 9, minute: 0) }
+        for (id, importance) in ["table": 4, "readme": 5, "boxes": 2, "seeds": 4] {
+            if let index = data.tasks.firstIndex(where: { $0.id == id }) { data.tasks[index].importance = importance }
+        }
         data.tasks[0].note = "לשאול על מקום ליד החלון."
         data.tasks[0].steps = [Step(title: "לברר שעות פתיחה", isDone: true), Step(title: "להתקשר")]
         return data

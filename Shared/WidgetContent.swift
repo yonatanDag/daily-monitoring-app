@@ -9,7 +9,7 @@ struct WidgetContent {
         case chosen
     }
 
-    enum Order: Sendable { case byDate, byList }
+    enum Order: Sendable { case byImportance, byDate, byList }
 
     enum Lists: Equatable, Sendable {
         case all
@@ -47,6 +47,12 @@ struct WidgetContent {
             title = "המשימות שלי"
             tasks = chosen.filter { !$0.isDone }.sorted(by: WeekPlan.order)
             doneCount = WeekPlan(tasks: chosen, week: today, today: today).done.count
+        }
+        if order == .byImportance {
+            // Tasks of the same importance stay by date.
+            tasks = tasks.enumerated()
+                .sorted { (-$0.element.importance(on: today), $0.offset) < (-$1.element.importance(on: today), $1.offset) }
+                .map(\.element)
         }
         if order == .byList {
             let places = Dictionary(data.lists.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })

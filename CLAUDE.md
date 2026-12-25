@@ -6,12 +6,12 @@ Answer the person in the language they write in. The app's own text is Hebrew.
 
 ## Where things stand
 
-- Milestones 0 to 3 are built. The person tested build 9 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget and Edit Widget all work.
+- Milestones 0 to 3 are built. The person tested builds 9 and 12 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, and the message for an agent all work. Their real tasks are in the app since build 12, so never risk the saved data.
 - Installing: free Apple account and AltStore Classic. The app must be renewed every 7 days, with the person's computer on and on the same Wi-Fi.
 - Todoist sync was planned as milestone 4 and dropped. Instead: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
 - One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.
 
-**The private repository.** The pictures of the design and the personal details are not here. They are in the private repository `tasks-app-private`: `design/screens/` (the target for looks), `reference/` and `memory/` (what earlier sessions learned; read `memory/MEMORY.md` first). On the person's computer `design/` and `reference/` are also inside this folder. If it is not reachable, say so and do not guess what is in it.
+**The private repository.** The pictures of the design and the personal details are not here. They are in the private repository `private-daily-monitoring-app`: `design/screens/` (the target for looks), `reference/` and `memory/` (what earlier sessions learned; read `memory/MEMORY.md` first). On the person's computer `design/` and `reference/` are also inside this folder. If it is not reachable, say so and do not guess what is in it.
 
 If a picture and this file disagree, the picture wins for looks and this file wins for behavior.
 
@@ -65,9 +65,11 @@ Swipe a row to tick it, or to move it to tomorrow.
 - Fewer tasks than rows: keep the row height and leave the rest empty. None: "הכול בוצע".
 - Reload the widget's timeline after each change in the app, and add an entry at midnight.
 
+**Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. A task without a choice counts as 3 and shows no number. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance.
+
 **Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch.
 
-**Paste a list.** Settings, "הוספת כמה משימות". One task on each line, `name:` starts a list, and days and times are read as in quick add. A preview shows before anything is added.
+**Paste a list.** Settings, "הוספת כמה משימות". One task on each line, `name:` starts a list, and days and times are read as in quick add. "חשיבות 4" sets the importance. A line with the name of an open task updates that task and adds nothing. A preview shows before anything is added.
 
 **Backup.** Settings, "גיבוי". The tasks are saved only on the phone, so a file is the only copy. A restore replaces everything, asks first and can be undone.
 

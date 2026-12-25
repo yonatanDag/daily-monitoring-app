@@ -23,7 +23,7 @@ struct PasteTasksScreen: View {
                     Task { @MainActor in text = text.isEmpty ? new : text + "\n" + new }
                 }
             } footer: {
-                Text("משימה בכל שורה. שורה שמסתיימת בנקודתיים, למשל \"בית:\", היא שם הרשימה של השורות שאחריה. אפשר לכתוב גם יום ושעה: \"לקנות חלב מחר ב-10:00\".")
+                Text("משימה בכל שורה. שורה שמסתיימת בנקודתיים, למשל \"בית:\", היא שם הרשימה של השורות שאחריה. אפשר לכתוב גם יום ושעה: \"לקנות חלב מחר ב-10:00\", וגם חשיבות מ-1 עד 5: \"חשיבות 4\". משימה שכבר קיימת לא תתווסף שוב, אלא תתעדכן.")
             }
             Section {
                 ListMenu(listID: $listID).listRowInsets(EdgeInsets())
@@ -48,7 +48,13 @@ struct PasteTasksScreen: View {
 
     private func row(_ line: PastedTasks.Line) -> some View {
         let task = TaskItem(title: line.title, schedule: line.schedule, time: line.time)
-        let details = [line.list ?? model.listName(listID), HebrewText.when(task, today: model.today)]
+        let known = model.data.openTask(like: line).map { model.data.tasks[$0] }
+        let details = [
+            known == nil ? nil : "עדכון של משימה קיימת",
+            line.list ?? model.listName(known.map(\.listID) ?? listID),
+            HebrewText.when(task, today: model.today),
+            line.importance.map { "חשיבות \($0)" },
+        ]
         return VStack(alignment: .leading, spacing: 2) {
             Text(line.title).font(.body.weight(.medium)).foregroundStyle(Color.mainText)
             Text(details.compactMap(\.self).joined(separator: ", ")).font(.footnote).foregroundStyle(Color.secondText)

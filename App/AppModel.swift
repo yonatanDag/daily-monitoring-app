@@ -209,8 +209,11 @@ final class AppModel {
         guard update({ $0.add(pasted, to: listID) }) else { return false }
         let newTasks = Set(data.tasks.map(\.id)).subtracting(before.tasks.map(\.id))
         let newLists = Set(data.lists.map(\.id)).subtracting(before.lists.map(\.id))
-        toast = Toast(text: newTasks.count == 1 ? "נוספה משימה אחת" : "נוספו \(newTasks.count) משימות") { [weak self] in
+        let changed = before.tasks.filter { data.task($0.id) != $0 }
+        let added = newTasks.count == 1 ? "נוספה משימה אחת" : "נוספו \(newTasks.count) משימות"
+        toast = Toast(text: changed.isEmpty ? added : "נוספו \(newTasks.count), עודכנו \(changed.count)") { [weak self] in
             self?.update { data in
+                for task in changed { data.restore(task) }
                 data.tasks.removeAll { newTasks.contains($0.id) }
                 for id in newLists { data.deleteList(id) }
             }

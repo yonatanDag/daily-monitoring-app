@@ -63,6 +63,9 @@ struct TaskRow: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
                     Spacer(minLength: 0)
+                    if !done, task.importance != nil {
+                        ImportanceBadge(value: task.importance(on: model.today))
+                    }
                     if let trailing {
                         Text(trailing)
                             .font(.subheadline.weight(.medium))

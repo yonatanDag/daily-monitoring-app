@@ -42,6 +42,7 @@ struct TaskSheet: View {
                     }
                     .padding(.horizontal, 18)
                 }
+                ImportanceMenu(importance: $draft.importance, raised: draft.importance(on: model.today))
                 ListMenu(listID: $draft.listID)
                 Menu {
                     Picker("חזרה", selection: repeats) {
@@ -220,6 +221,7 @@ struct TaskSheet: View {
                 data.tasks[index].schedule = new.schedule
                 data.tasks[index].repeatsFrom = nil
             }
+            if new.importance != old.importance { data.tasks[index].importance = new.importance }
             if new.time != old.time { data.tasks[index].time = new.time }
             if new.repeats != old.repeats { data.tasks[index].repeats = new.repeats }
             if new.steps != old.steps { data.tasks[index].steps = new.steps }

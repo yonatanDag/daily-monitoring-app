@@ -13,7 +13,7 @@ struct WidgetSettingsIntent: WidgetConfigurationIntent {
     @Parameter(title: "רשימה")
     var list: ListEntity?
 
-    @Parameter(title: "סדר", default: .byDate)
+    @Parameter(title: "סדר", default: .byImportance)
     var order: OrderOption
 }
 
@@ -37,15 +37,22 @@ enum ShowOption: String, AppEnum {
 }
 
 enum OrderOption: String, AppEnum {
-    case byDate, byList
+    case byImportance, byDate, byList
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "סדר"
     static let caseDisplayRepresentations: [OrderOption: DisplayRepresentation] = [
+        .byImportance: "לפי חשיבות",
         .byDate: "לפי תאריך",
         .byList: "לפי רשימה",
     ]
 
-    var value: WidgetContent.Order { self == .byDate ? .byDate : .byList }
+    var value: WidgetContent.Order {
+        switch self {
+        case .byImportance: .byImportance
+        case .byDate: .byDate
+        case .byList: .byList
+        }
+    }
 }
 
 struct ListEntity: AppEntity {

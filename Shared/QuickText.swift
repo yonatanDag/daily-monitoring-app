@@ -6,6 +6,7 @@ struct QuickText: Equatable {
     var title: String
     var schedule: Schedule?
     var time: ClockTime?
+    var importance: Int?
     /// Where the understood parts are, for coloring.
     var found: [NSRange] = []
 
@@ -22,6 +23,13 @@ struct QuickText: Equatable {
             self.time = time
             found.append(range)
             if schedule == nil { schedule = .day(time > now ? today : today + 1) }
+        }
+
+        // "חשיבות 4"
+        let words = Self.before + #"חשיבות\s*:?\s*([1-5])"# + Self.after + #"(?![:.,]\d)"#
+        if let match = Self.firstMatch(words, in: source) {
+            importance = Self.number(match, 1, source)
+            found.append(match.range)
         }
 
         found.sort { $0.location < $1.location }
