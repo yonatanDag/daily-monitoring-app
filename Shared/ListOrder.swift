@@ -23,9 +23,14 @@ extension AppData {
         }
     }
 
-    /// Saves the order in which the person put the tasks of a list.
+    /// Saves the order in which the person put these tasks. There is one order for all lists:
+    /// the tasks change places among themselves, and all others stay where they are.
     mutating func arrange(_ ids: [String]) {
-        for (place, id) in ids.enumerated() {
+        var all = openTasks(in: .all, order: .mine, today: Day(.now)).map(\.id)
+        let moved = Set(ids)
+        let places = all.indices.filter { moved.contains(all[$0]) }
+        for (place, id) in zip(places, ids.filter(Set(all).contains)) { all[place] = id }
+        for (place, id) in all.enumerated() {
             if let index = tasks.firstIndex(where: { $0.id == id }) { tasks[index].listOrder = place }
         }
     }

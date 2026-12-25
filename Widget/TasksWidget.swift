@@ -5,6 +5,7 @@ import WidgetKit
 struct TasksWidgetBundle: WidgetBundle {
     var body: some Widget {
         TasksWidget()
+        LockScreenWidget()
     }
 }
 
@@ -14,7 +15,7 @@ struct TasksWidget: Widget {
             EntryView(entry: entry)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he_IL"))
-                .containerBackground(Color.card, for: .widget)
+                .containerBackground(for: .widget) { Color.card.look(entry.state.data.look) }
         }
         .configurationDisplayName("המשימות שלי")
         .description("סימון משימות בלי לפתוח את האפליקציה")
@@ -27,9 +28,11 @@ struct TasksWidget: Widget {
 private struct EntryView: View {
     let entry: TaskEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
-        TaskWidgetView(state: entry.state, family: family)
+        // On the Lock Screen and a tinted Home Screen iOS chooses the colors.
+        TaskWidgetView(state: entry.state, family: family).look(mode == .fullColor ? entry.state.data.look : nil)
     }
 }
 

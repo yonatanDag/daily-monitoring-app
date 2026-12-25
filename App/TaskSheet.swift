@@ -215,7 +215,7 @@ struct TaskSheet: View {
             guard let index = data.tasks.firstIndex(where: { $0.id == old.id }) else { return }
             if new.title != old.title { data.tasks[index].title = new.title }
             if new.note != old.note { data.tasks[index].note = new.note }
-            if new.listID != old.listID { (data.tasks[index].listID, data.tasks[index].listOrder) = (new.listID, nil) }
+            if new.listID != old.listID { data.tasks[index].listID = new.listID }
             if new.schedule != old.schedule || new.repeats != old.repeats {
                 // A new day or rule counts from here.
                 data.tasks[index].schedule = new.schedule

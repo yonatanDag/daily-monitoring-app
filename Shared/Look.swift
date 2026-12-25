@@ -55,6 +55,17 @@ extension Color {
     }
 }
 
+extension View {
+    /// Draws in the chosen look, or as the iPhone when there is none.
+    @ViewBuilder func look(_ look: AppLook?) -> some View {
+        switch look {
+        case nil: self
+        case .light: environment(\.colorScheme, .light)
+        case .dark: environment(\.colorScheme, .dark)
+        }
+    }
+}
+
 enum ListColor {
     private static let palette = [
         Color(light: 0x0B66E4, dark: 0x4AA3FF),

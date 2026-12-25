@@ -6,7 +6,8 @@ import Foundation
 enum Demo {
     private static let screen = UserDefaults.standard.string(forKey: "demo")
 
-    static var showsWidgets: Bool { screen == "widgets" }
+    static var showsWidgets: Bool { screen == "widgets" || screen == "lock" }
+    static var showsLockScreen: Bool { screen == "lock" }
     static var searchText: String { screen == "search" ? "ספר" : "" }
     static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00 חשיבות 4" : "" }
 

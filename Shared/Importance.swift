@@ -37,6 +37,10 @@ struct ImportanceBadge: View {
     /// nil when nothing was chosen yet.
     let value: Int?
 
+    init(value: Int?) {
+        self.value = value
+    }
+
     init(_ task: TaskItem, today: Day) {
         value = task.importance == nil ? nil : task.importance(on: today)
     }

@@ -1,3 +1,4 @@
+import ActivityKit
 import SwiftUI
 
 struct ListsScreen: View {
@@ -25,12 +26,7 @@ struct ListsScreen: View {
             .scrollDismissesKeyboard(.immediately)
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: AppModel.ListFilter.self) { lists in
-                switch lists {
-                case .all: AllTasksScreen()
-                case .only(let id): ListScreen(id: id)
-                }
-            }
+            .navigationDestination(for: AppModel.ListFilter.self) { ListScreen(lists: $0) }
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
         #if DEBUG
@@ -146,37 +142,36 @@ struct ListsScreen: View {
     }
 }
 
-/// The open tasks of all lists, the most important first.
-private struct AllTasksScreen: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(model.openByImportance) { TaskRow(task: $0, trailing: HebrewText.when($0, today: model.today)) }
-            }
-        }
-        .taskList()
-        .overlay { if model.openByImportance.isEmpty { Text("אין משימות פתוחות.").foregroundStyle(Color.secondText) } }
-        .navigationTitle("הכול")
-        .navigationBarTitleDisplayMode(.large)
-    }
-}
-
-/// All tasks of one list.
+/// All tasks of one list, or the open tasks of all lists.
 struct ListScreen: View {
-    /// nil is the general list.
-    let id: String?
+    let lists: AppModel.ListFilter
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var editor: ListEditor.Target?
     @State private var asksToDelete = false
     @State private var arranges = false
-    @AppStorage("listOrder") private var order = ListOrder.byDate
+    @AppStorage private var order: ListOrder
+
+    init(lists: AppModel.ListFilter) {
+        self.lists = lists
+        _order = lists == .all
+            ? AppStorage(wrappedValue: .byImportance, "allOrder")
+            : AppStorage(wrappedValue: .byDate, Self.orderKey)
+    }
+
+    /// One choice for all the single lists.
+    fileprivate static let orderKey = "listOrder"
+
+    private var list: TaskList? {
+        if case .only(let id) = lists { model.data.list(id) } else { nil }
+    }
+
+    private var done: [TaskItem] {
+        if case .only(let id) = lists { model.done(inList: id) } else { [] }
+    }
 
     var body: some View {
-        let open = model.open(inList: id, order: order)
-        let done = model.done(inList: id)
+        let open = model.open(in: lists, order: order)
         List {
             if !open.isEmpty {
                 Section {
@@ -190,7 +185,7 @@ struct ListScreen: View {
             }
             if open.isEmpty && done.isEmpty {
                 PlainSection {
-                    Text("הרשימה ריקה.")
+                    Text(lists == .all ? "אין משימות פתוחות." : "הרשימה ריקה.")
                         .foregroundStyle(Color.secondText)
                         .frame(maxWidth: .infinity)
                         .plainRow(top: 40)
@@ -198,7 +193,7 @@ struct ListScreen: View {
             }
         }
         .taskList()
-        .navigationTitle(model.listName(id))
+        .navigationTitle(lists == .all ? "הכול" : list?.name ?? "כללי")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if order == .mine {
@@ -210,7 +205,7 @@ struct ListScreen: View {
                     Text("לפי חשיבות").tag(ListOrder.byImportance)
                     Text("הסדר שלי").tag(ListOrder.mine)
                 }
-                if let list = model.data.list(id) {
+                if let list {
                     Button("שינוי שם וצבע", systemImage: "pencil") { editor = .existing(list) }
                     Button("מחיקת הרשימה", systemImage: "trash", role: .destructive) { asksToDelete = true }
                 }
@@ -218,13 +213,13 @@ struct ListScreen: View {
         }
         .confirmationDialog("למחוק את הרשימה?", isPresented: $asksToDelete, titleVisibility: .visible) {
             Button("מחיקה", role: .destructive) {
-                if let id, model.update({ $0.deleteList(id) }) { dismiss() }
+                if let list, model.update({ $0.deleteList(list.id) }) { dismiss() }
             }
         } message: {
             Text("המשימות שבה יעברו לרשימה כללי.")
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
-        .sheet(isPresented: $arranges) { ArrangeSheet(tasks: open) }
+        .sheet(isPresented: $arranges) { ArrangeSheet(tasks: open, isAll: lists == .all) }
         // Choosing it is a wish to sort, so the handles come at once.
         .onChange(of: order) { if order == .mine { arranges = true } }
         #if DEBUG
@@ -236,6 +231,7 @@ struct ListScreen: View {
 /// Sorts a list by hand. The rows are light and have handles, so a drag starts at once, and everything is saved together.
 private struct ArrangeSheet: View {
     @State var tasks: [TaskItem]
+    let isAll: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
@@ -253,7 +249,7 @@ private struct ArrangeSheet: View {
                     }
                     .onMove { tasks.move(fromOffsets: $0, toOffset: $1) }
                 } footer: {
-                    Text("גוררים מהידית שבקצה השורה.")
+                    Text(isAll ? "גוררים מהידית שבקצה השורה. הסדר מתעדכן גם בכל רשימה." : "גוררים מהידית שבקצה השורה.")
                 }
             }
             .environment(\.editMode, .constant(.active))
@@ -263,7 +259,10 @@ private struct ArrangeSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("ביטול") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("שמירה") {
-                        if model.update({ $0.arrange(tasks.map(\.id)) }) { dismiss() }
+                        guard model.update({ $0.arrange(tasks.map(\.id)) }) else { return }
+                        // An order made for all lists shows in each of them too.
+                        if isAll { UserDefaults.standard.set(ListOrder.mine.rawValue, forKey: ListScreen.orderKey) }
+                        dismiss()
                     }
                 }
             }
@@ -350,11 +349,37 @@ struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @State private var showsLockScreen = LockScreen.isOn
 
     var body: some View {
         NavigationStack {
             List {
                 NavigationLink("איך משתמשים") { GuideScreen(isPushed: true) }
+                Section {
+                    Picker("מראה", selection: look) {
+                        Text("אוטומטי").tag(AppLook?.none)
+                        Text("בהיר").tag(Optional(AppLook.light))
+                        Text("כהה").tag(Optional(AppLook.dark))
+                    }
+                    .pickerStyle(.segmented)
+                } header: { SectionTitle(text: "מראה") } footer: {
+                    Text("לאפליקציה ולווידג'טים. אוטומטי הוא לפי האייפון.")
+                }
+                Section {
+                    Toggle("משימות במסך הנעילה", isOn: $showsLockScreen)
+                        .tint(Color.accent)
+                        .onChange(of: showsLockScreen) {
+                            LockScreen.isOn = showsLockScreen
+                            model.syncLockScreen()
+                        }
+                    if showsLockScreen, !ActivityAuthorizationInfo().areActivitiesEnabled {
+                        Button("הפעילויות החיות חסומות. פתיחת הגדרות האייפון") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
+                } header: { SectionTitle(text: "מסך הנעילה") } footer: {
+                    Text("ארבע המשימות החשובות, לכל רוחב המסך. אחרי כמה שעות האייפון מסיר אותן, ופתיחת האפליקציה מחזירה אותן.")
+                }
                 Section {
                     NavigationLink {
                         WidgetTasksScreen(isPushed: true)
@@ -391,6 +416,10 @@ struct SettingsScreen: View {
             .toolbar { Button("סיום") { dismiss() } }
         }
         .presentationDetents([.large])
+    }
+
+    private var look: Binding<AppLook?> {
+        Binding { model.data.look } set: { new in model.update { $0.look = new } }
     }
 
     private var reminders: Binding<Bool> {

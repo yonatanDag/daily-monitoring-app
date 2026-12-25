@@ -12,7 +12,7 @@ struct PlanWeekSheet: View {
                 .font(.title2.weight(.heavy))
                 .foregroundStyle(Color.mainText)
             ForEach(model.visibleLists, id: \.self) { id in
-                let tasks = model.open(inList: id).filter { $0.schedule == .unplanned }
+                let tasks = model.open(in: .only(id)).filter { $0.schedule == .unplanned }
                 if !tasks.isEmpty {
                     Text(model.listName(id))
                         .font(.callout.weight(.bold))

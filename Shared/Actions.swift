@@ -74,7 +74,7 @@ extension AppData {
     /// The list's tasks stay, in the general list.
     mutating func deleteList(_ id: String) {
         lists.removeAll { $0.id == id }
-        for index in tasks.indices where tasks[index].listID == id { (tasks[index].listID, tasks[index].listOrder) = (nil, nil) }
+        for index in tasks.indices where tasks[index].listID == id { tasks[index].listID = nil }
     }
 
     /// The color that the fewest lists use.

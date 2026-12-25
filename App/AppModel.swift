@@ -45,6 +45,7 @@ final class AppModel {
     private let store: TaskStore
     private let clock: () -> Date
     @ObservationIgnored private var reminderWork: Task<Void, Never>?
+    @ObservationIgnored private var lockScreenWork: Task<Void, Never>?
 
     init(store: TaskStore, clock: @escaping () -> Date = { .now }) {
         self.store = store
@@ -76,12 +77,8 @@ final class AppModel {
         data.list(id)?.name ?? "כללי"
     }
 
-    func open(inList id: String?, order: ListOrder = .byDate) -> [TaskItem] {
-        data.openTasks(in: .only(id), order: order, today: today, keeping: justDone)
-    }
-
-    var openByImportance: [TaskItem] {
-        data.openTasks(in: .all, order: .byImportance, today: today, keeping: justDone)
+    func open(in lists: ListFilter, order: ListOrder = .byDate) -> [TaskItem] {
+        data.openTasks(in: lists, order: order, today: today, keeping: justDone)
     }
 
     /// Open tasks first, then the done ones.
@@ -159,6 +156,16 @@ final class AppModel {
             guard let data = self?.data else { return }
             let isAllowed = await Reminders.sync(data, asks: asks)
             self?.remindersBlocked = !isAllowed
+        }
+        syncLockScreen()
+    }
+
+    func syncLockScreen() {
+        let previous = lockScreenWork
+        lockScreenWork = Task { [weak self] in
+            await previous?.value
+            guard let self, self.problem == nil else { return }
+            await LockScreen.sync(self.data, today: self.today, canStart: UIApplication.shared.applicationState == .active)
         }
     }
 

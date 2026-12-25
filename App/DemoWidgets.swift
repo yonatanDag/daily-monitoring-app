@@ -9,6 +9,18 @@ struct DemoWidgets: View {
     var body: some View {
         let state = WidgetState(
             data: model.data, today: model.today, content: WidgetContent(data: model.data, today: model.today, order: .byImportance))
+        if Demo.showsLockScreen {
+            LockScreenRows(rows: LockScreenAttributes.ContentState(data: model.data, today: model.today).rows)
+                .background(Color.black.opacity(0.65), in: .rect(cornerRadius: 24))
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.green)
+        } else {
+            widgets(state)
+        }
+    }
+
+    private func widgets(_ state: WidgetState) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 24) {
                 card(state, .systemSmall, 170, 170)

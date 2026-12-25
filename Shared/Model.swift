@@ -83,12 +83,17 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     var repeatsFrom: Day?
     /// 1 to 5, as the person chose it. nil means that nothing was chosen.
     var importance: Int?
-    /// The place in its list, when the person sorted the list by hand.
+    /// The place in the one order that the person made by hand. A single list shows its own part of it.
     var listOrder: Int?
 }
 
 enum WidgetMode: String, Codable, Sendable {
     case automatic, chosen
+}
+
+/// The look that the person chose. Without a choice it follows the iPhone.
+enum AppLook: String, Codable, Sendable {
+    case light, dark
 }
 
 struct TaskList: Codable, Hashable, Identifiable, Sendable {
@@ -110,6 +115,8 @@ struct AppData: Codable, Equatable, Sendable {
     var remindersOff: Bool?
     /// When a task with a day and no time notifies. nil means that it does not.
     var regularTime: ClockTime?
+    /// Also for the widgets. nil means as the iPhone.
+    var look: AppLook?
 
     func task(_ id: String) -> TaskItem? {
         tasks.first { $0.id == id }

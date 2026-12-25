@@ -28,6 +28,18 @@ final class ListOrderTests: XCTestCase {
         XCTAssertEqual(ids(data, .mine), ["never", "soon", "later", "new"])
     }
 
+    func testOneOrderForAllLists() {
+        var data = data
+        func all() -> [String] { data.openTasks(in: .all, order: .mine, today: today).map(\.id) }
+        XCTAssertEqual(all(), ["soon", "later", "other", "never"])
+        // Sorting one list leaves the tasks of the others in their places.
+        data.arrange(["never", "soon", "later"])
+        XCTAssertEqual(all(), ["never", "soon", "other", "later"])
+        data.arrange(["later", "other", "never", "soon"])
+        XCTAssertEqual(all(), ["later", "other", "never", "soon"])
+        XCTAssertEqual(ids(data, .mine), ["later", "never", "soon"])
+    }
+
     func testAllListsByImportance() {
         XCTAssertEqual(data.openTasks(in: .all, order: .byImportance, today: today).map(\.id), ["later", "other", "never", "soon"])
         XCTAssertEqual(data.openTasks(in: .only(nil), order: .byDate, today: today).map(\.id), ["other"])

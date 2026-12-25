@@ -36,9 +36,11 @@ struct RootView: View {
             case .guide: NavigationStack { GuideScreen() }
             }
         }
+        .onChange(of: model.data.look, initial: true) { applyLook() }
         .onOpenURL { model.open($0) }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            applyLook()
             model.reload()
             // The widget saves a tick in its own time, sometimes just after the app was opened.
             try? await Task.sleep(for: .seconds(2))
@@ -46,6 +48,18 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             model.reload()
+        }
+    }
+
+    /// On the window and not with `preferredColorScheme`, which leaves an open sheet in the old look.
+    private func applyLook() {
+        let style: UIUserInterfaceStyle = switch model.data.look {
+        case nil: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.overrideUserInterfaceStyle = style }
         }
     }
 
