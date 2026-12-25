@@ -9,12 +9,12 @@ struct ListsScreen: View {
         @Bindable var model = model
         NavigationStack(path: $model.listPath) {
             List {
-                Section {
+                PlainSection {
                     HStack(alignment: .top) {
                         ScreenTitle(title: "רשימות", subtitle: subtitle)
                         Button { showsSettings = true } label: {
                             Image(systemName: "slider.horizontal.3")
-                                .font(.title3.weight(.medium))
+                                .font(.system(size: 20, weight: .medium))
                                 .foregroundStyle(Color.mainText)
                                 .frame(width: 48, height: 48)
                                 .background(Color.control, in: .circle)
@@ -22,7 +22,7 @@ struct ListsScreen: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("הגדרות")
                     }
-                    .plainRow(top: 12, bottom: 8)
+                    .plainRow(top: 12, bottom: 6)
                 }
                 if !model.visibleLists.isEmpty {
                     Section {
@@ -110,10 +110,12 @@ struct ListScreen: View {
                 } header: { SectionTitle(text: "בוצע") }
             }
             if open.isEmpty && done.isEmpty {
-                Text("הרשימה ריקה.")
-                    .foregroundStyle(Color.secondText)
-                    .frame(maxWidth: .infinity)
-                    .plainRow(top: 40)
+                PlainSection {
+                    Text("הרשימה ריקה.")
+                        .foregroundStyle(Color.secondText)
+                        .frame(maxWidth: .infinity)
+                        .plainRow(top: 40)
+                }
             }
         }
         .taskList()

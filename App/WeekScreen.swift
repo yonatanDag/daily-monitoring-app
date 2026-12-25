@@ -7,11 +7,11 @@ struct WeekScreen: View {
     var body: some View {
         let plan = model.plan
         List {
-            Section {
-                header(plan).plainRow(top: 12, bottom: 8)
+            PlainSection {
+                header(plan).plainRow(top: 12, bottom: byList ? 6 : 16)
                 if !byList {
-                    DayStrip(plan: plan).plainRow(bottom: 8)
-                    if model.selectedDay == nil, hasChips(plan) { ListChips().plainRow(bottom: 4) }
+                    DayStrip(plan: plan).plainRow(bottom: 14)
+                    if model.selectedDay == nil, hasChips(plan) { ListChips().plainRow(sides: 0) }
                 }
             }
             content(plan)
@@ -88,10 +88,7 @@ struct WeekScreen: View {
             } header: { SectionTitle(text: "בוצע") }
         }
         if open.isEmpty && done.isEmpty {
-            Text("אין משימות ביום הזה.")
-                .foregroundStyle(Color.secondText)
-                .frame(maxWidth: .infinity)
-                .plainRow(top: 40)
+            message("אין משימות ביום הזה.")
         }
     }
 
@@ -123,16 +120,10 @@ struct WeekScreen: View {
 
     @ViewBuilder private func closedContent(_ plan: WeekPlan) -> some View {
         if model.filter != .all {
-            Text("אין משימות פתוחות ברשימה הזאת השבוע.")
-                .foregroundStyle(Color.secondText)
-                .frame(maxWidth: .infinity)
-                .plainRow(top: 40)
+            message("אין משימות פתוחות ברשימה הזאת השבוע.")
         } else if plan.start < model.today.weekStart {
             if plan.done.isEmpty {
-                Text("לא נרשמו משימות בשבוע הזה.")
-                    .foregroundStyle(Color.secondText)
-                    .frame(maxWidth: .infinity)
-                    .plainRow(top: 40)
+                message("לא נרשמו משימות בשבוע הזה.")
             } else {
                 Section {
                     ForEach(plan.done) { entry in
@@ -140,20 +131,35 @@ struct WeekScreen: View {
                     }
                 } header: { SectionTitle(text: "בוצע") }
             }
-            button("חזרה להשבוע", prominent: false) { model.showWeek(model.today.weekStart) }
+            PlainSection {
+                button("חזרה להשבוע", prominent: false) { model.showWeek(model.today.weekStart) }
+            }
         } else if plan.total == 0 {
-            BigState(symbol: "plus", ring: .ringTrack, mark: .secondText,
-                     title: "\(HebrewText.weekName(plan.start, today: model.today)) עוד ריק",
-                     text: "הוסף משימה חדשה, או בחר מה לקדם מהרשימות שלך.")
-                .plainRow()
-            if model.data.tasks.contains(where: { !$0.isDone && $0.schedule == .unplanned }) {
-                button("בחירה מהרשימות", prominent: true) { model.sheet = .plan }
+            PlainSection {
+                BigState(symbol: "plus", ring: .ringTrack, mark: .secondText,
+                         title: "\(HebrewText.weekName(plan.start, today: model.today)) עוד ריק",
+                         text: "הוסף משימה חדשה, או בחר מה לקדם מהרשימות שלך.")
+                    .plainRow()
+                if model.data.tasks.contains(where: { !$0.isDone && $0.schedule == .unplanned }) {
+                    button("בחירה מהרשימות", prominent: true) { model.sheet = .plan }
+                }
             }
         } else {
-            BigState(symbol: "checkmark", ring: .accent, mark: .accent, title: "הכול בוצע",
-                     text: plan.done.count == 1 ? "משימה אחת בוצעה." : "\(plan.done.count) משימות בוצעו השבוע.")
-                .plainRow()
-            button("לתכנן את השבוע הבא", prominent: false) { model.showWeek(plan.start + 7) }
+            PlainSection {
+                BigState(symbol: "checkmark", ring: .accent, mark: .accent, title: "הכול בוצע",
+                         text: plan.done.count == 1 ? "משימה אחת בוצעה." : "\(plan.done.count) משימות בוצעו השבוע.")
+                    .plainRow()
+                button("לתכנן את השבוע הבא", prominent: false) { model.showWeek(plan.start + 7) }
+            }
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        PlainSection {
+            Text(text)
+                .foregroundStyle(Color.secondText)
+                .frame(maxWidth: .infinity)
+                .plainRow(top: 40)
         }
     }
 
@@ -168,7 +174,7 @@ struct WeekScreen: View {
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
-        .plainRow(top: 12)
+        .plainRow(top: 26)
     }
 
     @ViewBuilder private func group(_ title: String, _ tasks: [TaskItem], trailing: @escaping (TaskItem) -> String?) -> some View {
@@ -250,7 +256,7 @@ private struct ListChips: View {
             }
         }
         .scrollIndicators(.hidden)
-        .scrollClipDisabled()
+        .contentMargins(.horizontal, 20, for: .scrollContent)
     }
 
     private func chip(_ name: String, _ filter: AppModel.ListFilter, color: Color?) -> some View {

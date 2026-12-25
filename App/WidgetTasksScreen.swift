@@ -19,7 +19,7 @@ struct WidgetTasksScreen: View {
                         Spacer()
                         Chip(text: "סיום", isSelected: true) { dismiss() }
                     }
-                    .padding(.top, 24)
+                    .padding(.top, 4)
                 }
                 Picker("מה להציג", selection: mode) {
                     Text("אוטומטי").tag(WidgetMode.automatic)
@@ -65,9 +65,7 @@ struct WidgetTasksScreen: View {
         let isChosen = task.widgetOrder != nil
         return Button { model.update { $0.setInWidget(task.id, !isChosen) } } label: {
             HStack(spacing: 14) {
-                Image(systemName: isChosen ? "checkmark.square.fill" : "square")
-                    .font(.title2)
-                    .foregroundStyle(isChosen ? Color.accent : Color.secondText)
+                CheckBox(isOn: isChosen)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(task.title).font(.body.weight(.medium)).foregroundStyle(Color.mainText)
                     Text(model.listName(task.listID)).font(.footnote).foregroundStyle(Color.secondText)

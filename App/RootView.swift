@@ -13,7 +13,8 @@ struct RootView: View {
             case .lists: ListsScreen()
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // A bar and not an inset, so the list fades out behind the buttons.
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
                 if let toast = model.toast { ToastView(toast: toast) }
                 BottomBar()

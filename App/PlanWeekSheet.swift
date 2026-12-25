@@ -27,9 +27,7 @@ struct PlanWeekSheet: View {
         let isPicked = picked.contains(task.id)
         return Button { picked.formSymmetricDifference([task.id]) } label: {
             HStack(spacing: 14) {
-                Image(systemName: isPicked ? "checkmark.square.fill" : "square")
-                    .font(.title2)
-                    .foregroundStyle(isPicked ? Color.accent : Color.secondText)
+                CheckBox(isOn: isPicked)
                 Text(task.title)
                     .font(.body.weight(.medium))
                     .foregroundStyle(Color.mainText)

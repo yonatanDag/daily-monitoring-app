@@ -18,7 +18,7 @@ struct TaskSheet: View {
     var body: some View {
         SheetFrame(action: "שמירה", isEnabled: !QuickText.clean(draft.title).isEmpty, onAction: save) {
             TextField("שם המשימה", text: $draft.title, axis: .vertical)
-                .font(.title2.weight(.heavy))
+                .font(.title.weight(.heavy))
                 .foregroundStyle(Color.mainText)
 
             ScheduleChips(schedule: draft.schedule, today: model.today, onSelect: select)

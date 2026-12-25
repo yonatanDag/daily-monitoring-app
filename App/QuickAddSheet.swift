@@ -7,6 +7,8 @@ struct QuickAddSheet: View {
     @State private var listID: String?
     /// Set once a chip was tapped. From then on the text no longer decides.
     @State private var chosen: (schedule: Schedule, time: ClockTime?)?
+    @State private var showsCalendar = false
+    @ScaledMetric(relativeTo: .body) private var height = 318.0
     private let fallback: Schedule
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -43,10 +45,11 @@ struct QuickAddSheet: View {
                 }
                 .padding(18)
                 .background(Color.sheetCard, in: .rect(cornerRadius: 22))
-            ScheduleChips(schedule: schedule, time: time, today: model.today, onSelect: select)
+            ScheduleChips(schedule: schedule, time: time, today: model.today, onSelect: select) { showsCalendar = $0 }
             SheetCard { ListMenu(listID: $listID) }
         }
-        .presentationDetents([.medium, .large])
+        // As high as its content, right above the keyboard. The calendar needs the whole screen.
+        .presentationDetents(showsCalendar ? [.large] : [.height(height), .large])
     }
 
     private func select(_ new: Schedule) {

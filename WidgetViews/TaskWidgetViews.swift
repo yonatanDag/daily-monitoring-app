@@ -86,9 +86,7 @@ private struct MediumView: View {
                     Text(HebrewText.left(state.content.left))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Color.mainText)
-                    ProgressView(value: state.content.share)
-                        .tint(Color.accent)
-                        .accessibilityHidden(true)
+                    ProgressBar(share: state.content.share).padding(.top, 5)
                 }
             }
             .lineLimit(1)
@@ -120,7 +118,7 @@ private struct LargeView: View {
             }
             .lineLimit(1)
             .padding(.horizontal, 8)
-            Rows(state: state, count: 8, height: 37)
+            Rows(state: state, count: 8, height: 38)
         }
     }
 }
@@ -167,6 +165,21 @@ private struct Rows: View {
         .lineLimit(1)
         .frame(maxHeight: .infinity)
         .contentShape(.rect)
+    }
+}
+
+private struct ProgressBar: View {
+    let share: Double
+
+    var body: some View {
+        GeometryReader { space in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.ringTrack)
+                Capsule().fill(Color.accent).frame(width: space.size.width * share).widgetAccentable()
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
     }
 }
 

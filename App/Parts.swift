@@ -27,7 +27,7 @@ struct SectionTitle: View {
             .font(.title3.weight(.bold))
             .foregroundStyle(Color.mainText)
             .textCase(nil)
-            .padding(.bottom, 4)
+            .listRowInsets(EdgeInsets(top: 6, leading: 4, bottom: 8, trailing: 4))
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -103,9 +103,9 @@ struct TaskRow: View {
 }
 
 extension View {
-    /// A row that sits on the background, such as the title of a screen.
-    func plainRow(top: Double = 0, bottom: Double = 0) -> some View {
-        listRowInsets(EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0))
+    /// A row that sits on the background, such as the title of a screen. Use it inside a `PlainSection`.
+    func plainRow(top: Double = 0, bottom: Double = 0, sides: Double = 20) -> some View {
+        listRowInsets(EdgeInsets(top: top, leading: sides, bottom: bottom, trailing: sides))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
     }
@@ -117,6 +117,39 @@ extension View {
             .environment(\.defaultMinListRowHeight, 1)
             .listSectionMargins(.horizontal, 20)
             .listSectionSpacing(14)
+    }
+}
+
+/// Rows on the background, as wide as the screen.
+/// The list cuts round corners out of every section, also one without a card. Here they fall on the margins
+/// and on an empty last row, and not on the text.
+struct PlainSection<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Section {
+            content
+            Color.clear.frame(height: 14).plainRow().accessibilityHidden(true)
+        }
+        .listSectionMargins(.horizontal, 0)
+        .listSectionSpacing(0)
+    }
+}
+
+struct CheckBox: View {
+    let isOn: Bool
+
+    var body: some View {
+        ZStack {
+            if isOn {
+                RoundedRectangle(cornerRadius: 8).fill(Color.accent)
+                Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.onAccent)
+            } else {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondText, lineWidth: 2)
+            }
+        }
+        .frame(width: 26, height: 26)
+        .accessibilityHidden(true)
     }
 }
 
@@ -155,7 +188,7 @@ struct BigState: View {
             ZStack {
                 Circle().strokeBorder(ring, lineWidth: 15)
                 Image(systemName: symbol)
-                    .font(.system(size: 62, weight: .bold))
+                    .font(.system(size: 70, weight: .bold))
                     .foregroundStyle(mark)
             }
             .frame(width: 165, height: 165)
@@ -167,6 +200,7 @@ struct BigState: View {
             Text(text)
                 .font(.body)
                 .foregroundStyle(Color.secondText)
+                .frame(maxWidth: 290)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

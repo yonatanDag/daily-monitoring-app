@@ -91,6 +91,7 @@ struct ScheduleChips: View {
     var time: ClockTime?
     let today: Day
     let onSelect: (Schedule) -> Void
+    var onCalendar: (Bool) -> Void = { _ in }
     @State private var showsCalendar = false
 
     var body: some View {
@@ -115,6 +116,7 @@ struct ScheduleChips: View {
                     .background(Color.sheetCard, in: .rect(cornerRadius: 22))
             }
         }
+        .onChange(of: showsCalendar) { onCalendar(showsCalendar) }
     }
 
     private func chip(_ name: String, _ value: Schedule) -> some View {
