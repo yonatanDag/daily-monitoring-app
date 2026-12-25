@@ -39,10 +39,36 @@ struct TaskStore: Sendable {
             var new = old
             change(&new)
             guard new != old else { return old }
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try JSONEncoder().encode(new).write(to: file, options: .atomic)
+            try write(new, to: file)
             return new
         }
+    }
+
+    /// Puts a backup in place of everything. A file that cannot be read is kept beside it.
+    func replace(with data: AppData) throws {
+        try coordinated { file in
+            if FileManager.default.fileExists(atPath: file.path), (try? read(file)) == nil {
+                try FileManager.default.moveItem(at: file, to: folder.appending(path: "tasks-unreadable-\(UUID().uuidString).json"))
+            }
+            try write(data, to: file)
+        }
+    }
+
+    static func encode(_ data: AppData) throws -> Data {
+        try JSONEncoder().encode(data)
+    }
+
+    static func decode(_ content: Data) throws -> AppData {
+        struct Version: Decodable { let version: Int }
+        guard try JSONDecoder().decode(Version.self, from: content).version <= AppData.currentVersion else {
+            throw Problem.newerFile
+        }
+        return try JSONDecoder().decode(AppData.self, from: content)
+    }
+
+    private func write(_ data: AppData, to file: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Self.encode(data).write(to: file, options: .atomic)
     }
 
     private func read(_ file: URL) throws -> AppData {
@@ -52,11 +78,7 @@ struct TaskStore: Sendable {
         } catch CocoaError.fileReadNoSuchFile {
             return AppData()
         }
-        struct Version: Decodable { let version: Int }
-        guard try JSONDecoder().decode(Version.self, from: content).version <= AppData.currentVersion else {
-            throw Problem.newerFile
-        }
-        return try JSONDecoder().decode(AppData.self, from: content)
+        return try Self.decode(content)
     }
 
     private func coordinated<T>(_ body: (URL) throws -> T) throws -> T {

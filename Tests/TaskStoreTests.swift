@@ -33,6 +33,26 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(try TaskStore(folder: folder).load(), saved)
     }
 
+    func testBackupComesBack() throws {
+        let store = TaskStore(folder: folder)
+        let saved = try store.update { $0.tasks = [TaskItem(id: "a", title: "a")] }
+        let backup = try TaskStore.decode(TaskStore.encode(saved))
+        try store.update { $0.tasks = [] }
+        try store.replace(with: backup)
+        XCTAssertEqual(try store.load(), saved)
+        XCTAssertThrowsError(try TaskStore.decode(Data("{}".utf8)))
+        XCTAssertThrowsError(try TaskStore.decode(Data(#"{"version":99}"#.utf8)))
+    }
+
+    func testReplacingKeepsAnUnreadableFile() throws {
+        try Data("broken".utf8).write(to: file)
+        let store = TaskStore(folder: folder)
+        try store.replace(with: AppData())
+        XCTAssertEqual(try store.load(), AppData())
+        let kept = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("tasks-unreadable") }
+        XCTAssertEqual(kept.count, 1)
+    }
+
     func testAppAndWidgetSeeEachOthersChanges() throws {
         let today = Day(year: 2026, month: 12, day: 24)
         let app = TaskStore(folder: folder)

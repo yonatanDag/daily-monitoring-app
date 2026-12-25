@@ -123,8 +123,12 @@ final class AppModel {
 
     @discardableResult
     func update(_ change: (inout AppData) -> Void) -> Bool {
+        save { try store.update(change) }
+    }
+
+    private func save(_ work: () throws -> AppData) -> Bool {
         do {
-            let updated = try store.update(change)
+            let updated = try work()
             withAnimation(.snappy) {
                 data = updated
                 problem = nil
@@ -197,6 +201,33 @@ final class AppModel {
         toast = Toast(text: "נוסף \(place)") { [weak self] in
             self?.update { $0.tasks.removeAll { $0.id == task.id } }
         }
+        return true
+    }
+
+    func add(_ pasted: PastedTasks, to listID: String?) -> Bool {
+        let before = data
+        guard update({ $0.add(pasted, to: listID) }) else { return false }
+        let newTasks = Set(data.tasks.map(\.id)).subtracting(before.tasks.map(\.id))
+        let newLists = Set(data.lists.map(\.id)).subtracting(before.lists.map(\.id))
+        toast = Toast(text: newTasks.count == 1 ? "נוספה משימה אחת" : "נוספו \(newTasks.count) משימות") { [weak self] in
+            self?.update { data in
+                data.tasks.removeAll { newTasks.contains($0.id) }
+                for id in newLists { data.deleteList(id) }
+            }
+        }
+        return true
+    }
+
+    /// Puts a backup in place of everything.
+    func replaceAll(with backup: AppData) -> Bool {
+        var undo: (@MainActor () -> Void)?
+        if problem == nil {
+            let old = data
+            undo = { [weak self] in self?.update { $0 = old } }
+        }
+        guard save({ try store.replace(with: backup); return backup }) else { return false }
+        listPath = []
+        toast = Toast(text: "הגיבוי שוחזר", undo: undo)
         return true
     }
 

@@ -249,6 +249,12 @@ struct SettingsScreen: View {
                     Text("משימה עם שעה מקבלת התראה בשעה שלה.")
                 }
                 .tint(Color.accent)
+                Section {
+                    NavigationLink("הוספת כמה משימות") { PasteTasksScreen { dismiss() } }
+                } header: { SectionTitle(text: "משימות") } footer: {
+                    Text("הדבקה של רשימה מוכנה, משימה בכל שורה.")
+                }
+                BackupSection { dismiss() }
                 LabeledContent("גרסה", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
             }
             .navigationTitle("הגדרות")

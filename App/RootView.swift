@@ -35,8 +35,12 @@ struct RootView: View {
             }
         }
         .onOpenURL { model.open($0) }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.reload() }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            model.reload()
+            // The widget saves a tick in its own time, sometimes just after the app was opened.
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { model.reload() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             model.reload()
