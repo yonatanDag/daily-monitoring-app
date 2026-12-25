@@ -82,6 +82,10 @@ final class TaskStoreTests: XCTestCase {
     func testTaskLink() throws {
         let url = try XCTUnwrap(TaskLink.url("a b&c"))
         XCTAssertEqual(TaskLink.taskID(url), "a b&c")
+        XCTAssertFalse(TaskLink.isAdd(url))
+        let add = try XCTUnwrap(TaskLink.add)
+        XCTAssertTrue(TaskLink.isAdd(add))
+        XCTAssertNil(TaskLink.taskID(add))
         XCTAssertNil(TaskLink.taskID(try XCTUnwrap(URL(string: "https://task?id=a"))))
     }
 }

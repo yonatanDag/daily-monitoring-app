@@ -52,8 +52,8 @@ struct TaskEntry: TimelineEntry {
     static func sample() -> TaskEntry {
         let today = Day(.now)
         let data = AppData(tasks: [
-            TaskItem(title: "להשקות את העציצים", schedule: .day(today), time: ClockTime(hour: 18, minute: 0)),
-            TaskItem(title: "לקרוא פרק בספר", schedule: .week(today.weekStart)),
+            TaskItem(title: "להשקות את העציצים", schedule: .day(today), time: ClockTime(hour: 18, minute: 0), importance: 3),
+            TaskItem(title: "לקרוא פרק בספר", schedule: .week(today.weekStart), importance: 2),
             TaskItem(title: "לסדר את המדפים", schedule: .week(today.weekStart), isDone: true, doneOn: today),
         ])
         return TaskEntry(date: .now, data: data, settings: WidgetSettingsIntent())

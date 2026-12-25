@@ -7,8 +7,8 @@ enum Demo {
     private static let screen = UserDefaults.standard.string(forKey: "demo")
 
     static var showsWidgets: Bool { screen == "widgets" }
-    static var showsSettings: Bool { screen == "settings" }
-    static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00" : "" }
+    static var searchText: String { screen == "search" ? "ספר" : "" }
+    static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00 חשיבות 4" : "" }
 
     static func model() -> AppModel? {
         guard let screen else { return nil }
@@ -21,12 +21,17 @@ enum Demo {
         _ = try? store.update { data in
             if screen != "empty" { data = sample(today, allDone: screen == "done") }
         }
-        UserDefaults.standard.set(screen == "bylist", forKey: "weekByList")
+        let settings = UserDefaults.standard
+        settings.set(screen == "bylist", forKey: "weekByList")
+        settings.set(screen == "week" ? 0 : 99, forKey: "tip")
+        settings.set(screen == "bylist" ? (today - 8).iso : today.iso, forKey: "lastBackup")
 
         let noon = today.date()
         let model = AppModel(store: store, clock: { noon })
         switch screen {
-        case "lists", "settings": model.tab = .lists
+        case "lists", "search": model.tab = .lists
+        case "settings": model.sheet = .settings
+        case "guide": model.sheet = .guide
         case "list": (model.tab, model.listPath) = (.lists, ["home"])
         case "day": model.selectedDay = today - 2
         case "add": model.sheet = .add
@@ -72,7 +77,7 @@ enum Demo {
             for id in ["table", "readme", "gift"] { data.setInWidget(id, true) }
         }
         if screen == "settings" { data.regularTime = ClockTime(hour: 9, minute: 0) }
-        for (id, importance) in ["table": 4, "readme": 5, "boxes": 2, "seeds": 4] {
+        for (id, importance) in ["table": 4, "plants": 2, "readme": 5, "novel": 1, "map": 3, "boxes": 2, "seeds": 4, "tent": 4] {
             if let index = data.tasks.firstIndex(where: { $0.id == id }) { data.tasks[index].importance = importance }
         }
         data.tasks[0].note = "לשאול על מקום ליד החלון."

@@ -35,6 +35,14 @@ final class WeekPlanTests: XCTestCase {
         XCTAssertEqual(plan(tasks, week: today + 7).open.map(\.id), ["b", "a"])
     }
 
+    func testImportantTasksWithoutADateAreInTheCurrentWeekOnly() {
+        let tasks = [task("four", .unplanned) { $0.importance = 4 }, task("five", .unplanned) { $0.importance = 5 },
+                     task("three", .unplanned) { $0.importance = 3 }, task("none", .unplanned), task("day", .day(today))]
+        XCTAssertEqual(plan(tasks).open.map(\.id), ["day", "five", "four"])
+        XCTAssertEqual(plan(tasks).total, 3)
+        for week in [today - 7, today + 7] { XCTAssertTrue(plan(tasks, week: week).open.isEmpty) }
+    }
+
     func testWeekAcrossNewYear() {
         let friday = Day(year: 2027, month: 1, day: 1)
         let plan = plan([task("a", .day(friday)), task("b", .day(friday - 1))], today: friday - 1)

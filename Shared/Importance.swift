@@ -2,17 +2,11 @@ import SwiftUI
 
 /// From 1 to 5, and 5 is the most important.
 enum Importance {
-    static let all = [5, 4, 3, 2, 1]
+    static let all = 1...5
     /// What a task without a choice counts as.
     static let regular = 3
-
-    static func name(_ value: Int) -> String {
-        switch value {
-        case 5: "5, הכי חשוב"
-        case 1: "1, הכי פחות"
-        default: "\(value)"
-        }
-    }
+    /// From here on a task without a day shows in the current week too.
+    static let high = 4
 
     static func color(_ value: Int) -> Color {
         switch value {
@@ -40,15 +34,22 @@ extension TaskItem {
 
 /// The number at the end of a row.
 struct ImportanceBadge: View {
-    let value: Int
+    /// nil when nothing was chosen yet.
+    let value: Int?
+
+    init(_ task: TaskItem, today: Day) {
+        value = task.importance == nil ? nil : task.importance(on: today)
+    }
+
+    private var color: Color { value.map(Importance.color) ?? .secondText }
 
     var body: some View {
-        Text("\(value)")
+        Text(value.map(String.init) ?? "?")
             .font(.footnote.weight(.bold))
-            .foregroundStyle(Importance.color(value))
+            .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Importance.color(value), lineWidth: 1.5) }
-            .accessibilityLabel("חשיבות \(value)")
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(color, lineWidth: 1.5) }
+            .accessibilityLabel(value.map { "חשיבות \($0)" } ?? "בלי חשיבות")
     }
 }

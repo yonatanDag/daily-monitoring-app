@@ -62,7 +62,7 @@ private struct SmallView: View {
                             .lineLimit(2)
                         HStack(spacing: 6) {
                             When(task: task, today: state.today)
-                            ImportanceBadge(value: task.importance(on: state.today))
+                            ImportanceBadge(task, today: state.today)
                         }
                     }
                 }
@@ -108,7 +108,7 @@ private struct LargeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack {
                 Text(state.content.title)
                     .font(.title2.weight(.heavy))
                     .foregroundStyle(Color.mainText)
@@ -117,6 +117,21 @@ private struct LargeView: View {
                     Text(HebrewText.left(state.content.left))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color.secondText)
+                }
+                if let url = TaskLink.add {
+                    Link(destination: url) {
+                        // The plus is a hole in the circle, so it also shows when the Home Screen is tinted.
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(Color.accent)
+                            .frame(width: 32, height: 32)
+                            .widgetAccentable()
+                            // A wider place to tap, up to the corner.
+                            .padding([.top, .horizontal], 8)
+                            .contentShape(.rect)
+                    }
+                    .padding([.top, .horizontal], -8)
+                    .accessibilityLabel("משימה חדשה")
                 }
             }
             .lineLimit(1)
@@ -164,7 +179,7 @@ private struct Rows: View {
                 .foregroundStyle(Color.mainText)
             Spacer(minLength: 0)
             When(task: task, today: state.today).layoutPriority(1)
-            ImportanceBadge(value: task.importance(on: state.today)).layoutPriority(1)
+            ImportanceBadge(task, today: state.today).layoutPriority(1)
         }
         .lineLimit(1)
         .frame(maxHeight: .infinity)
@@ -282,7 +297,7 @@ private struct RectangularView: View {
             if let message = state.message {
                 Text(message).font(.headline)
             } else if let task = state.content.next {
-                Text(["הבאה", HebrewText.when(task, today: state.today), "חשיבות \(task.importance(on: state.today))"].compactMap(\.self).joined(separator: ", "))
+                Text(["הבאה", HebrewText.when(task, today: state.today), task.importance == nil ? nil : "חשיבות \(task.importance(on: state.today))"].compactMap(\.self).joined(separator: ", "))
                     .font(.headline)
                     .lineLimit(1)
                     .widgetAccentable()

@@ -50,6 +50,13 @@ final class ImportanceTests: XCTestCase {
         }
     }
 
+    func testPastedLinesWithoutAnImportanceGetTheChosenOne() {
+        var data = AppData(tasks: [task(2, id: "לסדר")])
+        let pasted = PastedTasks("לסדר\nלצבוע\nלנקות חשיבות 5", today: today, now: ClockTime(hour: 12, minute: 0)!)
+        data.add(pasted, to: nil, importance: 3)
+        XCTAssertEqual(data.tasks.map(\.importance), [2, 3, 5])
+    }
+
     func testPastingAKnownTaskUpdatesIt() {
         var data = AppData(tasks: [task(nil, .day(today + 5), id: "לסדר")], lists: [TaskList(id: "home", name: "בית", color: 0)])
         let now = ClockTime(hour: 12, minute: 0)!

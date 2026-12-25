@@ -1,0 +1,52 @@
+import Foundation
+
+/// How the open tasks of a list are sorted on its screen.
+enum ListOrder: String, CaseIterable, Sendable {
+    case byDate, byImportance, mine
+}
+
+extension AppData {
+    /// - Parameter keeping: tasks that were ticked a moment ago and still show in their place.
+    func openTasks(inList id: String?, order: ListOrder, today: Day, keeping: Set<String> = []) -> [TaskItem] {
+        let tasks = tasks
+            .filter { $0.listID == id && (!$0.isDone || keeping.contains($0.id)) }
+            .sorted(by: WeekPlan.order)
+        // Tasks with the same rank stay by date.
+        func sorted(_ rank: (TaskItem) -> Int) -> [TaskItem] {
+            tasks.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+        }
+        return switch order {
+        case .byDate: tasks
+        case .byImportance: sorted { -$0.importance(on: today) }
+        // A task that was never placed goes last.
+        case .mine: sorted { $0.listOrder ?? .max }
+        }
+    }
+
+    /// Saves the order in which the person put the tasks of a list.
+    mutating func arrange(_ ids: [String]) {
+        for (place, id) in ids.enumerated() {
+            if let index = tasks.firstIndex(where: { $0.id == id }) { tasks[index].listOrder = place }
+        }
+    }
+
+    /// Tasks that hold every word, in the name, the notes, the steps or the name of the list.
+    func search(_ text: String) -> [TaskItem] {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return [] }
+        return tasks.filter { task in
+            let places = [task.title, task.note, list(task.listID)?.name ?? PastedTasks.generalList] + task.steps.map(\.title)
+            return words.allSatisfy { word in places.contains { $0.localizedStandardContains(word) } }
+        }
+    }
+}
+
+/// The tasks are saved only on the phone, so the app asks for a backup once a week.
+enum BackupReminder {
+    /// Both days are saved as text, and empty when there is none.
+    static func isDue(last: String, snoozed: String, today: Day) -> Bool {
+        guard snoozed != today.iso else { return false }
+        guard let day = Day(iso: last) else { return true }
+        return today.number - day.number >= 7
+    }
+}

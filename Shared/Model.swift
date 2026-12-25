@@ -83,6 +83,8 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     var repeatsFrom: Day?
     /// 1 to 5, as the person chose it. nil means that nothing was chosen.
     var importance: Int?
+    /// The place in its list, when the person sorted the list by hand.
+    var listOrder: Int?
 }
 
 enum WidgetMode: String, Codable, Sendable {

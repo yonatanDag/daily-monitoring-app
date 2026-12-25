@@ -32,6 +32,8 @@ struct RootView: View {
                 if let task = model.data.task(id) { TaskSheet(task: task) }
             case .plan: PlanWeekSheet()
             case .widget: WidgetTasksScreen()
+            case .settings: SettingsScreen()
+            case .guide: NavigationStack { GuideScreen() }
             }
         }
         .onOpenURL { model.open($0) }

@@ -17,6 +17,11 @@ enum TaskLink {
         return parts.url
     }
 
+    /// Opens the sheet for a new task.
+    static let add = URL(string: "\(scheme)://add")
+
+    static func isAdd(_ url: URL) -> Bool { url.scheme == scheme && url.host() == "add" }
+
     static func taskID(_ url: URL) -> String? {
         guard url.scheme == scheme, url.host() == "task" else { return nil }
         return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value

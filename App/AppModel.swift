@@ -11,6 +11,8 @@ final class AppModel {
         case task(String)
         case plan
         case widget
+        case settings
+        case guide
 
         var id: Self { self }
     }
@@ -77,10 +79,15 @@ final class AppModel {
         data.list(id)?.name ?? "כללי"
     }
 
-    func open(inList id: String?) -> [TaskItem] {
-        data.tasks
-            .filter { $0.listID == id && (!$0.isDone || justDone.contains($0.id)) }
-            .sorted(by: WeekPlan.order)
+    func open(inList id: String?, order: ListOrder = .byDate) -> [TaskItem] {
+        data.openTasks(inList: id, order: order, today: today, keeping: justDone)
+    }
+
+    /// Open tasks first, then the done ones.
+    func search(_ text: String) -> (open: [TaskItem], done: [TaskItem]) {
+        let found = data.search(text).sorted(by: WeekPlan.order)
+        func isOpen(_ task: TaskItem) -> Bool { !task.isDone || justDone.contains(task.id) }
+        return (found.filter(isOpen), found.filter { !isOpen($0) })
     }
 
     func done(inList id: String?) -> [TaskItem] {
@@ -204,9 +211,9 @@ final class AppModel {
         return true
     }
 
-    func add(_ pasted: PastedTasks, to listID: String?) -> Bool {
+    func add(_ pasted: PastedTasks, to listID: String?, importance: Int?) -> Bool {
         let before = data
-        guard update({ $0.add(pasted, to: listID) }) else { return false }
+        guard update({ $0.add(pasted, to: listID, importance: importance) }) else { return false }
         let newTasks = Set(data.tasks.map(\.id)).subtracting(before.tasks.map(\.id))
         let newLists = Set(data.lists.map(\.id)).subtracting(before.lists.map(\.id))
         let changed = before.tasks.filter { data.task($0.id) != $0 }
@@ -244,7 +251,13 @@ final class AppModel {
     // MARK: Moving around
 
     func open(_ url: URL) {
-        if let id = TaskLink.taskID(url) { openTask(id) }
+        if let id = TaskLink.taskID(url) {
+            openTask(id)
+        } else if TaskLink.isAdd(url) {
+            reload()
+            showWeek(today.weekStart)
+            (tab, filter, sheet) = (.week, .all, .add)
+        }
     }
 
     func openTask(_ id: String) {

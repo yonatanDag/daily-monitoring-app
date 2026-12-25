@@ -3,7 +3,8 @@ import SwiftUI
 struct ListsScreen: View {
     @Environment(AppModel.self) private var model
     @State private var editor: ListEditor.Target?
-    @State private var showsSettings = false
+    @State private var search = ""
+    @FocusState private var isSearching: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -12,44 +13,88 @@ struct ListsScreen: View {
                 PlainSection {
                     HStack(alignment: .top) {
                         ScreenTitle(title: "רשימות", subtitle: subtitle)
-                        Button { showsSettings = true } label: {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.system(size: 20, weight: .medium))
-                                .foregroundStyle(Color.mainText)
-                                .frame(width: 48, height: 48)
-                                .background(Color.control, in: .circle)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("הגדרות")
+                        SettingsButton()
                     }
-                    .plainRow(top: 12, bottom: 6)
+                    .plainRow(top: 12, bottom: 10)
+                    searchField.plainRow()
                 }
-                if !model.visibleLists.isEmpty {
-                    Section {
-                        ForEach(model.visibleLists, id: \.self) { row($0) }
-                    }
-                }
-                Section {
-                    Button { editor = .new } label: {
-                        Text("רשימה חדשה")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.accent)
-                            .frame(maxWidth: .infinity, minHeight: 54)
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.card)
-                }
+                if QuickText.clean(search).isEmpty { lists } else { results }
             }
             .taskList()
+            // The keyboard covers the end of the results.
+            .scrollDismissesKeyboard(.immediately)
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String?.self) { ListScreen(id: $0) }
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
-        .sheet(isPresented: $showsSettings) { SettingsScreen() }
         #if DEBUG
-        .onAppear { if Demo.showsSettings { showsSettings = true } }
+        .onAppear { search = Demo.searchText }
         #endif
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.secondText).accessibilityHidden(true)
+            TextField("חיפוש", text: $search, prompt: Text("חיפוש משימה").foregroundStyle(Color.secondText))
+                .focused($isSearching)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .frame(minHeight: 48)
+            if !search.isEmpty {
+                Button { (search, isSearching) = ("", false) } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.secondText)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("ניקוי החיפוש")
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, search.isEmpty ? 16 : 4)
+        .background(Color.card, in: .capsule)
+    }
+
+    @ViewBuilder private var lists: some View {
+        if !model.visibleLists.isEmpty {
+            Section {
+                ForEach(model.visibleLists, id: \.self) { row($0) }
+            }
+        }
+        Section {
+            Button { editor = .new } label: {
+                Text("רשימה חדשה")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accent)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.card)
+        }
+    }
+
+    @ViewBuilder private var results: some View {
+        let found = model.search(search)
+        if !found.open.isEmpty {
+            Section {
+                ForEach(found.open) { TaskRow(task: $0, trailing: HebrewText.when($0, today: model.today)) }
+            }
+        }
+        if !found.done.isEmpty {
+            Section {
+                ForEach(found.done) { TaskRow(task: $0) }
+            } header: { SectionTitle(text: "בוצע") }
+        }
+        if found.open.isEmpty && found.done.isEmpty {
+            PlainSection {
+                Text("לא נמצאו משימות.")
+                    .foregroundStyle(Color.secondText)
+                    .frame(maxWidth: .infinity)
+                    .plainRow(top: 40)
+            }
+        }
     }
 
     private var subtitle: String {
@@ -97,14 +142,18 @@ struct ListScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editor: ListEditor.Target?
     @State private var asksToDelete = false
+    @AppStorage("listOrder") private var order = ListOrder.byDate
 
     var body: some View {
-        let open = model.open(inList: id)
+        let open = model.open(inList: id, order: order)
         let done = model.done(inList: id)
         List {
             if !open.isEmpty {
                 Section {
                     ForEach(open) { TaskRow(task: $0, trailing: HebrewText.when($0, today: model.today)) }
+                        .onMove(perform: order == .mine ? { move(open, $0, $1) } : nil)
+                } footer: {
+                    if order == .mine, open.count > 1 { Text("כדי לשנות את הסדר, לוחצים לחיצה ארוכה על משימה וגוררים.") }
                 }
             }
             if !done.isEmpty {
@@ -125,8 +174,13 @@ struct ListScreen: View {
         .navigationTitle(model.listName(id))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            if let list = model.data.list(id) {
-                Menu("אפשרויות", systemImage: "ellipsis") {
+            Menu("אפשרויות", systemImage: "ellipsis") {
+                Picker("סדר", selection: $order.animation(.snappy)) {
+                    Text("לפי תאריך").tag(ListOrder.byDate)
+                    Text("לפי חשיבות").tag(ListOrder.byImportance)
+                    Text("הסדר שלי").tag(ListOrder.mine)
+                }
+                if let list = model.data.list(id) {
                     Button("שינוי שם וצבע", systemImage: "pencil") { editor = .existing(list) }
                     Button("מחיקת הרשימה", systemImage: "trash", role: .destructive) { asksToDelete = true }
                 }
@@ -140,6 +194,12 @@ struct ListScreen: View {
             Text("המשימות שבה יעברו לרשימה כללי.")
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
+    }
+
+    private func move(_ tasks: [TaskItem], _ from: IndexSet, _ to: Int) {
+        var ids = tasks.map(\.id)
+        ids.move(fromOffsets: from, toOffset: to)
+        model.update { $0.arrange(ids) }
     }
 }
 
@@ -225,6 +285,7 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                NavigationLink("איך משתמשים") { GuideScreen(isPushed: true) }
                 Section {
                     NavigationLink {
                         WidgetTasksScreen(isPushed: true)

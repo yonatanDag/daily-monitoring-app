@@ -150,27 +150,62 @@ struct ScheduleChips: View {
     }
 }
 
-struct ImportanceMenu: View {
+/// Five numbers to choose from. Every task needs one.
+struct ImportancePicker: View {
     @Binding var importance: Int?
     /// The importance now, when a near day raised it.
     var raised: Int?
 
     var body: some View {
-        Menu {
-            Picker("חשיבות", selection: $importance) {
-                ForEach(Importance.all, id: \.self) { Text(Importance.name($0)).tag(Optional($0)) }
-                Text("לא נקבעה").tag(Int?.none)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                name
+                Spacer(minLength: 8)
+                numbers
             }
-        } label: {
-            ValueRow(name: "חשיבות", value: value)
+            VStack(alignment: .leading, spacing: 0) {
+                name
+                numbers
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .padding(.leading, 18)
+        .padding(.trailing, 12)
+        .padding(.vertical, 5)
+        .sensoryFeedback(.selection, trigger: importance)
     }
 
-    private var value: String {
-        guard let importance else { return "לא נקבעה" }
-        guard let raised, raised != importance else { return "\(importance)" }
-        return "\(importance), עכשיו \(raised)"
+    private var name: some View {
+        HStack(spacing: 6) {
+            Text("חשיבות").font(.body.weight(.medium)).foregroundStyle(Color.mainText)
+            if importance == nil {
+                Text("חובה").font(.footnote.weight(.semibold)).foregroundStyle(Color.delete)
+            } else if let raised, raised != importance {
+                Text("עכשיו \(raised)").font(.footnote.weight(.semibold)).foregroundStyle(Color.secondText)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var numbers: some View {
+        HStack(spacing: 0) {
+            ForEach(Importance.all, id: \.self) { value in
+                let isSelected = importance == value
+                Button { importance = value } label: {
+                    Text("\(value)")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(isSelected ? Color.onAccent : Color.mainText)
+                        .frame(width: 36, height: 36)
+                        .background(isSelected ? Color.accent : Color.control, in: .circle)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("חשיבות \(value)")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
     }
 }
 

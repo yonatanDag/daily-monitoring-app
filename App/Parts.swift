@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ScreenTitle: View {
     let title: String
-    let subtitle: String
+    var subtitle: String?
     @ScaledMetric(relativeTo: .largeTitle) private var size = 38.0
 
     var body: some View {
@@ -10,12 +10,32 @@ struct ScreenTitle: View {
             Text(title)
                 .font(.system(size: size, weight: .heavy))
                 .foregroundStyle(Color.mainText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .accessibilityAddTraits(.isHeader)
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(Color.secondText)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondText)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SettingsButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button { model.sheet = .settings } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(Color.mainText)
+                .frame(width: 48, height: 48)
+                .background(Color.control, in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("הגדרות")
     }
 }
 
@@ -63,9 +83,7 @@ struct TaskRow: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
                     Spacer(minLength: 0)
-                    if !done, task.importance != nil {
-                        ImportanceBadge(value: task.importance(on: model.today))
-                    }
+                    if !done { ImportanceBadge(task, today: model.today) }
                     if let trailing {
                         Text(trailing)
                             .font(.subheadline.weight(.medium))

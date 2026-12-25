@@ -50,9 +50,10 @@ extension AppData {
         }
     }
 
+    /// - Parameter importance: for new tasks whose line does not say it.
     /// Adds the tasks in their order, and the lists that do not exist yet.
     /// A task that is already there is not added again. It gets the day and the importance of its line.
-    mutating func add(_ pasted: PastedTasks, to listID: String?, at date: Date = .now) {
+    mutating func add(_ pasted: PastedTasks, to listID: String?, importance: Int? = nil, at date: Date = .now) {
         for (index, line) in pasted.lines.enumerated() {
             if let known = openTask(like: line) {
                 if let importance = line.importance { tasks[known].importance = importance }
@@ -66,7 +67,7 @@ extension AppData {
             // Tasks sort by the moment they were written.
             tasks.append(TaskItem(
                 title: line.title, listID: list, schedule: line.schedule, time: line.time,
-                createdAt: date.addingTimeInterval(Double(index) / 1000), importance: line.importance))
+                createdAt: date.addingTimeInterval(Double(index) / 1000), importance: line.importance ?? importance))
         }
     }
 

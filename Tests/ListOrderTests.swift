@@ -1,0 +1,48 @@
+import XCTest
+
+final class ListOrderTests: XCTestCase {
+    private let today = Day(year: 2026, month: 12, day: 24)
+
+    private var data: AppData {
+        AppData(tasks: [
+            TaskItem(id: "soon", title: "לקנות זרעים", listID: "x", schedule: .day(today + 1), importance: 1),
+            TaskItem(id: "later", title: "לגזום", note: "עם מזמרה", listID: "x", schedule: .day(today + 5), importance: 5),
+            TaskItem(id: "never", title: "לצבוע", listID: "x", steps: [Step(title: "לבחור גוון")], importance: 3),
+            TaskItem(id: "other", title: "לקנות ספר", importance: 4),
+        ], lists: [TaskList(id: "x", name: "גינה", color: 0)])
+    }
+
+    private func ids(_ data: AppData, _ order: ListOrder) -> [String] {
+        data.openTasks(inList: "x", order: order, today: today).map(\.id)
+    }
+
+    func testOrders() {
+        var data = data
+        XCTAssertEqual(ids(data, .byDate), ["soon", "later", "never"])
+        XCTAssertEqual(ids(data, .byImportance), ["later", "never", "soon"])
+        // Nothing was placed yet, so it starts by date.
+        XCTAssertEqual(ids(data, .mine), ["soon", "later", "never"])
+        data.arrange(["never", "soon", "later"])
+        XCTAssertEqual(ids(data, .mine), ["never", "soon", "later"])
+        data.tasks.append(TaskItem(id: "new", title: "new", listID: "x", schedule: .day(today)))
+        XCTAssertEqual(ids(data, .mine), ["never", "soon", "later", "new"])
+    }
+
+    func testSearch() {
+        func found(_ text: String) -> [String] { data.search(text).map(\.id) }
+        XCTAssertEqual(found("לקנות"), ["soon", "other"])
+        XCTAssertEqual(found("לקנות גינה"), ["soon"])
+        XCTAssertEqual(found("מזמרה"), ["later"])
+        XCTAssertEqual(found("גוון"), ["never"])
+        XCTAssertEqual(found("  "), [])
+    }
+
+    func testBackupIsDueAfterAWeek() {
+        func isDue(_ last: String, snoozed: String = "") -> Bool { BackupReminder.isDue(last: last, snoozed: snoozed, today: today) }
+        XCTAssertTrue(isDue(""))
+        XCTAssertFalse(isDue((today - 6).iso))
+        XCTAssertTrue(isDue((today - 7).iso))
+        XCTAssertFalse(isDue("", snoozed: today.iso))
+        XCTAssertTrue(isDue("", snoozed: (today - 1).iso))
+    }
+}

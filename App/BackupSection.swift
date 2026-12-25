@@ -18,13 +18,43 @@ struct BackupFile: FileDocument {
     }
 }
 
+/// Saves all tasks to a file, and remembers the day.
+struct SaveBackupButton: View {
+    let title: String
+    /// nil after a backup that worked.
+    let onProblem: (String?) -> Void
+    @Environment(AppModel.self) private var model
+    @AppStorage("lastBackup") private var lastBackup = ""
+    @State private var file: BackupFile?
+    @State private var saves = false
+
+    var body: some View {
+        Button(title) {
+            do {
+                file = BackupFile(content: try TaskStore.encode(model.data))
+                saves = true
+            } catch {
+                onProblem("הגיבוי לא נשמר. \(error.localizedDescription)")
+            }
+        }
+        // Without this, an unreadable file would be saved as an empty backup.
+        .disabled(model.problem != nil)
+        .fileExporter(isPresented: $saves, document: file, contentType: .json, defaultFilename: "Tasks \(model.today.iso)") { result in
+            switch result {
+            case .success:
+                onProblem(nil)
+                lastBackup = model.today.iso
+            case .failure(let error): onProblem("הגיבוי לא נשמר. \(error.localizedDescription)")
+            }
+        }
+    }
+}
+
 /// The part of the settings that saves all tasks to a file and brings them back.
 struct BackupSection: View {
     let onDone: () -> Void
     @Environment(AppModel.self) private var model
     @AppStorage("lastBackup") private var lastBackup = ""
-    @State private var file: BackupFile?
-    @State private var saves = false
     @State private var opens = false
     @State private var restores = false
     @State private var backup: AppData?
@@ -32,22 +62,7 @@ struct BackupSection: View {
 
     var body: some View {
         Section {
-            Button("שמירת גיבוי") {
-                do {
-                    file = BackupFile(content: try TaskStore.encode(model.data))
-                    saves = true
-                } catch {
-                    problem = "הגיבוי לא נשמר. \(error.localizedDescription)"
-                }
-            }
-            // Without this, an unreadable file would be saved as an empty backup.
-            .disabled(model.problem != nil)
-            .fileExporter(isPresented: $saves, document: file, contentType: .json, defaultFilename: "Tasks \(model.today.iso)") { result in
-                switch result {
-                case .success: (lastBackup, problem) = (model.today.iso, nil)
-                case .failure(let error): problem = "הגיבוי לא נשמר. \(error.localizedDescription)"
-                }
-            }
+            SaveBackupButton(title: "שמירת גיבוי") { problem = $0 }
             Button("שחזור מגיבוי") { opens = true }
                 .fileImporter(isPresented: $opens, allowedContentTypes: [.json], onCompletion: read)
                 .confirmationDialog("להחליף את כל המשימות?", isPresented: $restores, titleVisibility: .visible, presenting: backup) { backup in

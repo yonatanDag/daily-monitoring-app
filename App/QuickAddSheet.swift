@@ -7,7 +7,7 @@ struct QuickAddSheet: View {
     @State private var listID: String?
     /// Set once a chip was tapped. From then on the text no longer decides.
     @State private var chosen: (schedule: Schedule, time: ClockTime?)?
-    /// Set once the menu was used. From then on the text no longer decides.
+    /// Set once a number was tapped. From then on the text no longer decides.
     @State private var choseImportance = false
     @State private var chosenImportance: Int?
     @State private var showsCalendar = false
@@ -41,7 +41,7 @@ struct QuickAddSheet: View {
     }
 
     var body: some View {
-        SheetFrame(action: "הוספה", isEnabled: !title.isEmpty, onAction: add) {
+        SheetFrame(action: "הוספה", isEnabled: !title.isEmpty && importance.wrappedValue != nil, onAction: add) {
             QuickTextField(text: $text, found: chosen == nil ? parsed.found : [], onSubmit: add)
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
@@ -56,7 +56,7 @@ struct QuickAddSheet: View {
                 .background(Color.sheetCard, in: .rect(cornerRadius: 22))
             ScheduleChips(schedule: schedule, time: time, today: model.today, onSelect: select) { showsCalendar = $0 }
             SheetCard {
-                ImportanceMenu(importance: importance)
+                ImportancePicker(importance: importance)
                 ListMenu(listID: $listID)
             }
         }
@@ -78,7 +78,7 @@ struct QuickAddSheet: View {
     }
 
     private func add() {
-        guard !title.isEmpty else { return }
+        guard !title.isEmpty, importance.wrappedValue != nil else { return }
         let task = TaskItem(title: title, listID: listID, schedule: schedule, time: time, importance: importance.wrappedValue)
         if model.add(task) { dismiss() }
     }

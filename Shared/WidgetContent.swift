@@ -40,7 +40,7 @@ struct WidgetContent {
             let plan = WeekPlan(tasks: inLists, week: today, today: today)
             // Tasks without a day come too, so the widget is not empty while something is left to do.
             let unplanned = inLists.filter { !$0.isDone && $0.schedule == .unplanned }.sorted(by: WeekPlan.order)
-            (title, tasks, doneCount) = (unplanned.isEmpty ? "השבוע" : "המשימות שלי", plan.open + unplanned, plan.done.count)
+            (title, tasks, doneCount) = (unplanned.isEmpty ? "השבוע" : "המשימות שלי", plan.planned + unplanned, plan.done.count)
         case .today:
             let day = WeekPlan(tasks: inLists, week: today, today: today).days[today.weekday]
             (title, tasks, doneCount) = ("היום", day.open, day.doneCount)

@@ -4,6 +4,7 @@ import Foundation
 ///
 /// - An open task from an earlier day counts as today's.
 /// - An open task from an earlier week, with no day, counts as this week's.
+/// - An important open task without any date shows in the current week.
 struct WeekPlan {
     struct DayPlan: Identifiable {
         let day: Day
@@ -29,6 +30,8 @@ struct WeekPlan {
     private(set) var days: [DayPlan]
     /// Tasks for this week with no day.
     private(set) var loose: [TaskItem] = []
+    /// Important tasks without a date. Only in the current week.
+    private(set) var important: [TaskItem] = []
     private(set) var done: [DoneEntry] = []
 
     /// - Parameter keeping: tasks that were ticked a moment ago and still show in their place.
@@ -44,7 +47,7 @@ struct WeekPlan {
 
             switch task.schedule {
             case .unplanned:
-                break
+                if start == today.weekStart, let importance = task.importance, importance >= Importance.high { important.append(task) }
             case .day(let day):
                 if let index = index(of: max(day, today)) { days[index].open.append(task) }
             case .week(let week):
@@ -53,11 +56,14 @@ struct WeekPlan {
         }
         for index in days.indices { days[index].open.sort(by: Self.order) }
         loose.sort(by: Self.order)
+        important.sort(by: Self.order)
         done.sort { ($0.day, $0.task.createdAt) > ($1.day, $1.task.createdAt) }
     }
 
     /// Open tasks in the order they should be done.
-    var open: [TaskItem] { days.flatMap(\.open) + loose }
+    var open: [TaskItem] { planned + important }
+    /// Those with a day or a week.
+    var planned: [TaskItem] { days.flatMap(\.open) + loose }
     var left: Int { open.count { !$0.isDone } }
     var total: Int { left + done.count }
     var share: Double { total == 0 ? 0 : Double(done.count) / Double(total) }

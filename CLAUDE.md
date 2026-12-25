@@ -61,18 +61,25 @@ Swipe a row to tick it, or to move it to tomorrow.
 
 - The circle marks a task done without opening the app (App Intents button). **Anywhere else opens our app**, on that task if a task was tapped. Never a browser. This is a firm request.
 - Settings in Edit Widget: what to show (automatic, today, what I chose), list, order. Two widgets can show different things.
+- The large one has a + that opens the sheet for a new task (`hamesimot://add`).
 - "What I chose" is the task picker in the app, and the "להציג בווידג'ט" switch in a task. A done task leaves, and the next chosen one moves up.
 - Automatic shows every open task of now: this week's, and those without a day. The most important come first, and each row shows its importance. The person asked that the widget is full as long as there are tasks.
 - Fewer tasks than rows: keep the row height and leave the rest empty. None: "הכול בוצע".
 - Reload the widget's timeline after each change in the app, and add an entry at midnight.
 
-**Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. A task without a choice counts as 3 and shows no number. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance.
+**Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. Since build 15 every new task must have a choice. An older task without one counts as 3 and shows "?", and cannot be saved before one is chosen. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance. A list can be sorted by date, by importance or by hand ("הסדר שלי"). An open task without a date and with a choice of 4 or 5 shows in the current week too ("חשוב, בלי תאריך").
 
 **Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch.
 
 **Paste a list.** Settings, "הוספת כמה משימות". One task on each line, `name:` starts a list, and days and times are read as in quick add. "חשיבות 4" sets the importance. A line with the name of an open task updates that task and adds nothing. A preview shows before anything is added.
 
 **Backup.** Settings, "גיבוי". The tasks are saved only on the phone, so a file is the only copy. A restore replaces everything, asks first and can be undone.
+
+A card on the week screen asks for a backup after 7 days.
+
+**Help.** "איך משתמשים" in the settings is one short page. Three tips show one after the other at the first use. The person wants help short and inside the app, not a long page.
+
+**Search.** In "רשימות", by name, notes, steps and list.
 
 **Message for an agent.** A task can be copied as a message. It asks the agent to get approval before sending, paying, booking or deleting, and to return what is left in the form that "הוספת כמה משימות" reads.
 

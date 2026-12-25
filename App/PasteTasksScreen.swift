@@ -7,6 +7,7 @@ struct PasteTasksScreen: View {
     @Environment(AppModel.self) private var model
     @State private var text = ""
     @State private var listID: String?
+    @State private var importance: Int?
 
     private var pasted: PastedTasks { PastedTasks(text, today: model.today, now: model.now) }
 
@@ -30,6 +31,13 @@ struct PasteTasksScreen: View {
             } footer: {
                 Text("לשורות שאין מעליהן שם של רשימה.")
             }
+            if needsImportance(lines) {
+                Section {
+                    ImportancePicker(importance: $importance).listRowInsets(EdgeInsets())
+                } footer: {
+                    Text("למשימות חדשות שלא כתובה בשורה שלהן חשיבות.")
+                }
+            }
             if !lines.isEmpty {
                 Section {
                     ForEach(lines.indices, id: \.self) { row(lines[$0]) }
@@ -40,20 +48,25 @@ struct PasteTasksScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button("הוספה") {
-                if model.add(pasted, to: listID) { onDone() }
+                if model.add(pasted, to: listID, importance: importance) { onDone() }
             }
-            .disabled(lines.isEmpty)
+            .disabled(lines.isEmpty || importance == nil && needsImportance(lines))
         }
+    }
+
+    private func needsImportance(_ lines: [PastedTasks.Line]) -> Bool {
+        lines.contains { $0.importance == nil && model.data.openTask(like: $0) == nil }
     }
 
     private func row(_ line: PastedTasks.Line) -> some View {
         let task = TaskItem(title: line.title, schedule: line.schedule, time: line.time)
         let known = model.data.openTask(like: line).map { model.data.tasks[$0] }
+        let importance = line.importance ?? (known == nil ? importance : nil)
         let details = [
             known == nil ? nil : "עדכון של משימה קיימת",
             line.list ?? model.listName(known.map(\.listID) ?? listID),
             HebrewText.when(task, today: model.today),
-            line.importance.map { "חשיבות \($0)" },
+            importance.map { "חשיבות \($0)" },
         ]
         return VStack(alignment: .leading, spacing: 2) {
             Text(line.title).font(.body.weight(.medium)).foregroundStyle(Color.mainText)

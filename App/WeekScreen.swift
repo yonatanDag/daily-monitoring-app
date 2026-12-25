@@ -8,11 +8,13 @@ struct WeekScreen: View {
         let plan = model.plan
         List {
             PlainSection {
-                header(plan).plainRow(top: 12, bottom: byList ? 6 : 16)
+                header(plan).plainRow(top: 12)
+                weekRow(plan).plainRow(bottom: 6, sides: 8)
                 if !byList {
                     DayStrip(plan: plan).plainRow(bottom: 14)
-                    if model.selectedDay == nil, hasChips(plan) { ListChips().plainRow(sides: 0) }
+                    if model.selectedDay == nil, hasChips(plan) { ListChips().plainRow(bottom: 8, sides: 0) }
                 }
+                if model.selectedDay == nil { WeekCard() }
             }
             content(plan)
         }
@@ -24,8 +26,8 @@ struct WeekScreen: View {
     // MARK: Header
 
     private func header(_ plan: WeekPlan) -> some View {
-        HStack(alignment: .top) {
-            ScreenTitle(title: HebrewText.weekName(plan.start, today: model.today), subtitle: subtitle(plan))
+        HStack(spacing: 10) {
+            ScreenTitle(title: HebrewText.weekName(plan.start, today: model.today))
             Picker("תצוגה", selection: $byList.animation(.snappy)) {
                 Image(systemName: "calendar").accessibilityLabel("לפי יום").tag(false)
                 Image(systemName: "list.bullet").accessibilityLabel("לפי רשימה").tag(true)
@@ -33,8 +35,33 @@ struct WeekScreen: View {
             .pickerStyle(.segmented)
             .controlSize(.large)
             .frame(width: 108)
-            .padding(.top, 6)
+            SettingsButton()
         }
+    }
+
+    /// The dates of the week between two arrows. The next week is on the left.
+    private func weekRow(_ plan: WeekPlan) -> some View {
+        HStack(spacing: 4) {
+            arrow("chevron.backward", "השבוע הקודם", to: plan.start - 7)
+            Text(subtitle(plan))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.secondText)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+            arrow("chevron.forward", "השבוע הבא", to: plan.start + 7)
+        }
+    }
+
+    private func arrow(_ symbol: String, _ name: String, to week: Day) -> some View {
+        Button { model.showWeek(week) } label: {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.accent)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
     }
 
     private func subtitle(_ plan: WeekPlan) -> String {
@@ -55,7 +82,19 @@ struct WeekScreen: View {
             closedContent(plan)
         } else {
             if byList { listContent(plan) } else { weekContent(plan) }
+            moreFromLists(plan)
             doneContent(plan)
+        }
+    }
+
+    /// The tasks without a date that the week does not show by itself.
+    @ViewBuilder private func moreFromLists(_ plan: WeekPlan) -> some View {
+        let shown = Set(plan.important.map(\.id))
+        if plan.start >= model.today.weekStart, model.filter == .all,
+           model.openTasks.contains(where: { $0.schedule == .unplanned && !shown.contains($0.id) }) {
+            PlainSection {
+                button("בחירה מהרשימות", prominent: false) { model.sheet = .plan }
+            }
         }
     }
 
@@ -77,6 +116,7 @@ struct WeekScreen: View {
         if plan.start == model.today.weekStart {
             let later = plan.days.filter { $0.day > model.today + 1 }.flatMap(\.open) + plan.loose
             group("היום", plan.days.first { $0.day == model.today }?.open ?? []) { $0.time?.text }
+            group("חשוב, בלי תאריך", plan.important) { _ in nil }
             group("מחר", plan.days.first { $0.day == model.today + 1 }?.open ?? []) { $0.time?.text }
             group("בהמשך השבוע", later) { HebrewText.when($0, today: model.today) }
         } else {
