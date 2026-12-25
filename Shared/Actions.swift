@@ -10,8 +10,9 @@ extension AppData {
         if let expected, expected != tasks[index].schedule { return false }
 
         if let rule = tasks[index].repeats, case .day(let day) = tasks[index].schedule {
-            var next = day
-            repeat { next = next + rule.days } while next <= today
+            var next = tasks[index].repeatsFrom ?? day
+            repeat { next = next + rule.days } while next <= max(day, today)
+            tasks[index].repeatsFrom = nil
             tasks[index].log = Array((tasks[index].log + [max(day, today)]).suffix(120))
             tasks[index].schedule = .day(next)
             for step in tasks[index].steps.indices { tasks[index].steps[step].isDone = false }
@@ -35,9 +36,19 @@ extension AppData {
         }
     }
 
+    /// Moves only this date. A weekly task returns to its own weekday afterwards.
+    mutating func moveToTomorrow(_ id: String, today: Day) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        if tasks[index].repeats != nil, tasks[index].repeatsFrom == nil {
+            tasks[index].repeatsFrom = tasks[index].schedule.day
+        }
+        tasks[index].schedule = .day(today + 1)
+    }
+
     mutating func reschedule(_ id: String, to schedule: Schedule) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         tasks[index].schedule = schedule
+        tasks[index].repeatsFrom = nil
         if schedule.day == nil {
             tasks[index].time = nil
             tasks[index].repeats = nil

@@ -79,6 +79,8 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     /// The place among the tasks chosen for the widget, or nil. Kept on this phone only.
     /// Optional, so files saved before milestone 2 can still be read.
     var widgetOrder: Int?
+    /// Where the rule of a repeating task counts from, when one date of it was moved.
+    var repeatsFrom: Day?
 }
 
 enum WidgetMode: String, Codable, Sendable {

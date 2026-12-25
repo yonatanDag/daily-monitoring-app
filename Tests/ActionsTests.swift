@@ -41,6 +41,25 @@ final class ActionsTests: XCTestCase {
         XCTAssertEqual(data.tasks[0].log, [today])
     }
 
+    func testWeeklyTaskMovedOnceReturnsToItsWeekday() {
+        var data = data(.day(today), repeats: .weekly)
+        data.moveToTomorrow("a", today: today)
+        XCTAssertEqual(data.tasks[0].schedule, .day(today + 1))
+        // Moved again the next day.
+        data.moveToTomorrow("a", today: today + 1)
+        data.finish("a", today: today + 2)
+        XCTAssertEqual(data.tasks[0].schedule, .day(today + 7))
+        data.finish("a", today: today + 7)
+        XCTAssertEqual(data.tasks[0].schedule, .day(today + 14))
+    }
+
+    func testDailyTaskMovedOnceDoesNotRepeatTheSameDay() {
+        var data = data(.day(today), repeats: .daily)
+        data.moveToTomorrow("a", today: today)
+        data.finish("a", today: today + 1)
+        XCTAssertEqual(data.tasks[0].schedule, .day(today + 2))
+    }
+
     func testOutdatedWidgetTapDoesNotFinishTheNextDate() {
         var data = data(.day(today), repeats: .daily)
         XCTAssertTrue(data.finish("a", today: today, expected: .day(today)))

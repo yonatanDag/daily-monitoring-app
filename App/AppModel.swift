@@ -159,7 +159,7 @@ final class AppModel {
 
     func moveToTomorrow(_ task: TaskItem) {
         guard let before = data.task(task.id) else { return }
-        if update({ [today] in $0.reschedule(task.id, to: .day(today + 1)) }) {
+        if update({ [today] in $0.moveToTomorrow(task.id, today: today) }) {
             show("עבר למחר", undoTo: before)
         }
     }
