@@ -1,8 +1,18 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct MyTasksApp: App {
-    @State private var model = AppModel.launch()
+    @State private var model: AppModel
+    private let reminderTaps: ReminderTaps
+
+    init() {
+        let model = AppModel.launch()
+        _model = State(initialValue: model)
+        reminderTaps = ReminderTaps(model: model)
+        // Set before the launch ends, or a tap that started the app is lost.
+        UNUserNotificationCenter.current().delegate = reminderTaps
+    }
 
     var body: some Scene {
         WindowGroup {

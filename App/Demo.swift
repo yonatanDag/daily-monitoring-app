@@ -7,6 +7,7 @@ enum Demo {
     private static let screen = UserDefaults.standard.string(forKey: "demo")
 
     static var showsWidgets: Bool { screen == "widgets" }
+    static var showsSettings: Bool { screen == "settings" }
     static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00" : "" }
 
     static func model() -> AppModel? {
@@ -25,7 +26,7 @@ enum Demo {
         let noon = today.date()
         let model = AppModel(store: store, clock: { noon })
         switch screen {
-        case "lists": model.tab = .lists
+        case "lists", "settings": model.tab = .lists
         case "list": (model.tab, model.listPath) = (.lists, ["home"])
         case "day": model.selectedDay = today - 2
         case "add": model.sheet = .add
@@ -70,6 +71,7 @@ enum Demo {
             data.widgetMode = .chosen
             for id in ["table", "readme", "gift"] { data.setInWidget(id, true) }
         }
+        if screen == "settings" { data.regularTime = ClockTime(hour: 9, minute: 0) }
         data.tasks[0].note = "לשאול על מקום ליד החלון."
         data.tasks[0].steps = [Step(title: "לברר שעות פתיחה", isDone: true), Step(title: "להתקשר")]
         return data

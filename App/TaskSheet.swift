@@ -24,7 +24,7 @@ struct TaskSheet: View {
             ScheduleChips(schedule: draft.schedule, today: model.today, onSelect: select)
 
             SheetCard {
-                Button { openTime() } label: { ValueRow(name: "שעה", value: draft.time?.text ?? "לא נקבעה") }
+                Button { openTime() } label: { ValueRow(name: "תזכורת", value: draft.time?.text ?? "לא נקבעה") }
                     .buttonStyle(.plain)
                 if showsTime {
                     HStack {
@@ -55,6 +55,12 @@ struct TaskSheet: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(Color.mainText)
                     .tint(Color.accent)
+                    .padding(.horizontal, 18)
+            }
+            if draft.time != nil, model.remindersBlocked || model.data.remindersOff == true {
+                Text(model.remindersBlocked ? "ההתראות חסומות, ולכן לא תגיע תזכורת. אפשר לאשר אותן במסך ההגדרות." : "ההתראות כבויות במסך ההגדרות, ולכן לא תגיע תזכורת.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.secondText)
                     .padding(.horizontal, 18)
             }
             if inWidget.wrappedValue, model.data.widgetMode != .chosen {
@@ -156,8 +162,7 @@ struct TaskSheet: View {
 
     private var time: Binding<Date> {
         Binding {
-            let minutes = draft.time?.minutes ?? 540
-            return Calendar.gregorianHere.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+            draft.time?.date ?? .now
         } set: { draft.time = ClockTime($0) }
     }
 

@@ -104,6 +104,11 @@ struct ClockTime: Hashable, Comparable, Sendable {
 
     var text: String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
 
+    /// This time today, for a time picker.
+    var date: Date {
+        Calendar.gregorianHere.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+    }
+
     static func < (a: ClockTime, b: ClockTime) -> Bool { a.minutes < b.minutes }
 }
 

@@ -31,6 +31,8 @@ final class AppModel {
     /// Tasks ticked a moment ago. They stay in place so the tick can be seen.
     private(set) var justDone: Set<String> = []
     private(set) var problem: String?
+    /// True when notifications are turned off for this app in the settings of the iPhone.
+    private(set) var remindersBlocked = false
 
     var tab = Tab.week
     var week: Day
@@ -43,6 +45,7 @@ final class AppModel {
 
     private let store: TaskStore
     private let clock: () -> Date
+    @ObservationIgnored private var reminderWork: Task<Void, Never>?
 
     init(store: TaskStore, clock: @escaping () -> Date = { .now }) {
         self.store = store
@@ -112,6 +115,7 @@ final class AppModel {
         do {
             data = try store.load()
             problem = nil
+            syncReminders(asks: false)
         } catch {
             problem = "לא ניתן לקרוא את המשימות. \(error.localizedDescription)"
         }
@@ -127,10 +131,22 @@ final class AppModel {
                 if case .only(let id) = filter, id != nil, updated.list(id) == nil { filter = .all }
             }
             WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.tasks)
+            syncReminders(asks: true)
             return true
         } catch {
             problem = "השינוי לא נשמר. \(error.localizedDescription)"
             return false
+        }
+    }
+
+    /// One after the other, so an older state cannot overwrite a newer one.
+    private func syncReminders(asks: Bool) {
+        let previous = reminderWork
+        reminderWork = Task { [weak self] in
+            await previous?.value
+            guard let data = self?.data else { return }
+            let isAllowed = await Reminders.sync(data, asks: asks)
+            self?.remindersBlocked = !isAllowed
         }
     }
 
@@ -194,7 +210,10 @@ final class AppModel {
     // MARK: Moving around
 
     func open(_ url: URL) {
-        guard let id = TaskLink.taskID(url) else { return }
+        if let id = TaskLink.taskID(url) { openTask(id) }
+    }
+
+    func openTask(_ id: String) {
         reload()
         if data.task(id) != nil { sheet = .task(id) }
     }

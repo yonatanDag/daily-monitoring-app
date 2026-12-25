@@ -22,7 +22,8 @@ struct FinishTaskIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         let expected = Schedule(key: schedule)
-        try TaskStore.current().update { $0.finish(taskID, today: Day(.now), expected: expected) }
+        let data = try TaskStore.current().update { $0.finish(taskID, today: Day(.now), expected: expected) }
+        await Reminders.sync(data, asks: false)
         return .result()
     }
 }

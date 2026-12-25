@@ -47,6 +47,9 @@ struct ListsScreen: View {
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
         .sheet(isPresented: $showsSettings) { SettingsScreen() }
+        #if DEBUG
+        .onAppear { if Demo.showsSettings { showsSettings = true } }
+        #endif
     }
 
     private var subtitle: String {
@@ -217,22 +220,58 @@ struct ListEditor: View {
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
             List {
-                Section("ווידג'ט") {
+                Section {
                     NavigationLink {
                         WidgetTasksScreen(isPushed: true)
                     } label: {
                         LabeledContent("מה יופיע בווידג'ט", value: model.data.widgetMode == .chosen ? "מה שבחרתי" : "אוטומטי")
                     }
+                } header: { SectionTitle(text: "ווידג'ט") }
+                Section {
+                    Toggle("התראות", isOn: reminders)
+                    if reminders.wrappedValue {
+                        Toggle("תזכורת גם למשימות בלי שעה", isOn: hasRegularTime)
+                        if model.data.regularTime != nil {
+                            DatePicker("שעה רגילה", selection: regularTime, displayedComponents: .hourAndMinute)
+                        }
+                        if model.remindersBlocked {
+                            Button("ההתראות חסומות. פתיחת הגדרות האייפון") {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                            }
+                        }
+                    }
+                } header: { SectionTitle(text: "תזכורות") } footer: {
+                    Text("משימה עם שעה מקבלת התראה בשעה שלה.")
                 }
+                .tint(Color.accent)
                 LabeledContent("גרסה", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
             }
             .navigationTitle("הגדרות")
             .toolbar { Button("סיום") { dismiss() } }
         }
         .presentationDetents([.large])
+    }
+
+    private var reminders: Binding<Bool> {
+        Binding { model.data.remindersOff != true } set: { isOn in
+            model.update { $0.remindersOff = isOn ? nil : true }
+        }
+    }
+
+    private var hasRegularTime: Binding<Bool> {
+        Binding { model.data.regularTime != nil } set: { isOn in
+            model.update { $0.regularTime = isOn ? ClockTime(hour: 9, minute: 0) : nil }
+        }
+    }
+
+    private var regularTime: Binding<Date> {
+        Binding { model.data.regularTime?.date ?? .now } set: { date in
+            model.update { $0.regularTime = ClockTime(date) }
+        }
     }
 }

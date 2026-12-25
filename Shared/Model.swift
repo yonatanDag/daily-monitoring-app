@@ -102,6 +102,10 @@ struct AppData: Codable, Equatable, Sendable {
     var lists: [TaskList] = []
     /// nil means automatic.
     var widgetMode: WidgetMode?
+    /// nil means on.
+    var remindersOff: Bool?
+    /// When a task with a day and no time notifies. nil means that it does not.
+    var regularTime: ClockTime?
 
     func task(_ id: String) -> TaskItem? {
         tasks.first { $0.id == id }
