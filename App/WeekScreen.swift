@@ -53,10 +53,23 @@ struct WeekScreen: View {
             dayContent(day, plan)
         } else if plan.open.isEmpty {
             closedContent(plan)
-        } else if byList {
-            listContent(plan)
         } else {
-            weekContent(plan)
+            if byList { listContent(plan) } else { weekContent(plan) }
+            doneContent(plan)
+        }
+    }
+
+    /// What was done this week, below everything else.
+    @ViewBuilder private func doneContent(_ plan: WeekPlan) -> some View {
+        let done = plan.done.filter { !model.justDone.contains($0.task.id) }
+        if !done.isEmpty {
+            Section {
+                ForEach(done) { entry in
+                    TaskRow(
+                        task: entry.task, trailing: entry.day == model.today ? "היום" : HebrewText.weekday(entry.day), isDone: true
+                    ) { model.reopen(entry) }
+                }
+            } header: { SectionTitle(text: "בוצע") }
         }
     }
 
@@ -121,15 +134,12 @@ struct WeekScreen: View {
     @ViewBuilder private func closedContent(_ plan: WeekPlan) -> some View {
         if model.filter != .all {
             message("אין משימות פתוחות ברשימה הזאת השבוע.")
+            doneContent(plan)
         } else if plan.start < model.today.weekStart {
             if plan.done.isEmpty {
                 message("לא נרשמו משימות בשבוע הזה.")
             } else {
-                Section {
-                    ForEach(plan.done) { entry in
-                        TaskRow(task: entry.task, trailing: HebrewText.weekday(entry.day), isDone: true) { model.reopen(entry) }
-                    }
-                } header: { SectionTitle(text: "בוצע") }
+                doneContent(plan)
             }
             PlainSection {
                 button("חזרה להשבוע", prominent: false) { model.showWeek(model.today.weekStart) }
@@ -151,6 +161,7 @@ struct WeekScreen: View {
                     .plainRow()
                 button("לתכנן את השבוע הבא", prominent: false) { model.showWeek(plan.start + 7) }
             }
+            doneContent(plan)
         }
     }
 
