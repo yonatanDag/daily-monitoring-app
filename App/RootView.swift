@@ -1,0 +1,136 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        @Bindable var model = model
+        ZStack {
+            Color.screen.ignoresSafeArea()
+            switch model.tab {
+            case .week: WeekScreen()
+            case .lists: ListsScreen()
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 10) {
+                if let toast = model.toast { ToastView(toast: toast) }
+                BottomBar()
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 4)
+            .animation(.snappy, value: model.toast?.id)
+        }
+        .ignoresSafeArea(.keyboard)
+        .safeAreaInset(edge: .top, spacing: 0) { warning }
+        .sheet(item: $model.sheet) { sheet in
+            switch sheet {
+            case .add: QuickAddSheet(model: model)
+            case .task(let id):
+                if let task = model.data.task(id) { TaskSheet(task: task) }
+            case .plan: PlanWeekSheet()
+            }
+        }
+        .onOpenURL { model.open($0) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.reload() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            model.reload()
+        }
+    }
+
+    @ViewBuilder private var warning: some View {
+        if let text = model.problem ?? (model.isShared ? nil : "אין אחסון משותף עם הווידג'ט. כדאי להתקין מחדש דרך AltStore ולהשאיר את ההרחבות.") {
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Color.mainText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(Color.control, in: .rect(cornerRadius: 14))
+                .padding(.horizontal, 20)
+        }
+    }
+}
+
+private struct BottomBar: View {
+    @Environment(AppModel.self) private var model
+    @ScaledMetric(relativeTo: .body) private var height = 62.0
+
+    var body: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack {
+                HStack(spacing: 0) {
+                    tab("השבוע", .week)
+                    tab("רשימות", .lists)
+                }
+                .padding(5)
+                .frame(height: min(height, 80))
+                .glassEffect(.regular.interactive(), in: .capsule)
+
+                Spacer()
+
+                Button { model.sheet = .add } label: {
+                    Image(systemName: "plus")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Color.onAccent)
+                        .frame(width: 62, height: 62)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(Color.accent).interactive(), in: .circle)
+                .accessibilityLabel("משימה חדשה")
+            }
+        }
+    }
+
+    private func tab(_ title: String, _ tab: AppModel.Tab) -> some View {
+        let isSelected = model.tab == tab
+        return Button { model.select(tab) } label: {
+            Text(title)
+                .font(.body.weight(isSelected ? .bold : .medium))
+                .foregroundStyle(isSelected ? Color.mainText : Color.secondText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 26)
+                .frame(maxHeight: .infinity)
+                .background { if isSelected { Capsule().fill(Color.control) } }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct ToastView: View {
+    let toast: AppModel.Toast
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack {
+            Text(toast.text)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.mainText)
+            Spacer()
+            if let undo = toast.undo {
+                Button("ביטול") {
+                    undo()
+                    model.toast = nil
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.accent)
+                .frame(minWidth: 44, minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 18)
+        .frame(minHeight: 48)
+        .glassEffect(.regular, in: .capsule)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .task(id: toast.id) {
+            AccessibilityNotification.Announcement(toast.text).post()
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled, model.toast?.id == toast.id { model.toast = nil }
+        }
+    }
+}

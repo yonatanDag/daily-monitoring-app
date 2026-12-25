@@ -1,63 +1,62 @@
 import Foundation
 
-struct TaskItem: Codable, Equatable, Sendable {
-    enum Writer: String, Codable, Sendable { case app, widget }
-
-    let id: String
-    let title: String
-    var isDone = false
-    var changedAt: Date?
-    var changedBy: Writer?
-
-    /// The one invented task of milestone 0.
-    static let sample = TaskItem(id: "sample", title: "לקרוא את ה-README עד 10:00")
-}
-
-/// One task in one file. The app and the widget are separate processes, so every access is coordinated.
+/// All tasks and lists in one file. The app and the widget are separate processes, so every access is coordinated.
 struct TaskStore: Sendable {
+    enum Problem: LocalizedError {
+        case newerFile
+
+        var errorDescription: String? { "המשימות נשמרו בגרסה חדשה יותר של האפליקציה." }
+    }
+
     let folder: URL
-    /// The group behind `folder`, or nil when the folder is private to this process.
-    let group: AppGroup?
+    /// False when the folder is private to this process, so the app and the widget do not share it.
+    let isShared: Bool
 
-    private var file: URL { folder.appending(path: "task.json") }
+    private var file: URL { folder.appending(path: "tasks.json") }
 
-    init(folder: URL, group: AppGroup? = nil) {
+    init(folder: URL, isShared: Bool = true) {
         self.folder = folder
-        self.group = group
+        self.isShared = isShared
     }
 
     static func current() -> TaskStore {
         if let group = AppGroup.granted() {
-            return TaskStore(folder: group.container, group: group)
+            return TaskStore(folder: group.container)
         }
-        return TaskStore(folder: .applicationSupportDirectory)
+        return TaskStore(folder: .applicationSupportDirectory, isShared: false)
     }
 
-    func load() throws -> TaskItem {
+    func load() throws -> AppData {
         try coordinated { file in try read(file) }
     }
 
-    /// Takes the wanted state and not "toggle", so a tap on an outdated widget cannot flip it back.
+    /// Reads the newest data, changes it and saves it, with no other process in between.
+    /// A file that cannot be read is never overwritten.
     @discardableResult
-    func setDone(_ isDone: Bool, by writer: TaskItem.Writer, at date: Date = .now) throws -> TaskItem {
+    func update(_ change: (inout AppData) -> Void) throws -> AppData {
         try coordinated { file in
-            var task = try read(file)
-            guard task.isDone != isDone else { return task }
-            task.isDone = isDone
-            task.changedAt = date
-            task.changedBy = writer
+            let old = try read(file)
+            var new = old
+            change(&new)
+            guard new != old else { return old }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try JSONEncoder().encode(task).write(to: file, options: .atomic)
-            return task
+            try JSONEncoder().encode(new).write(to: file, options: .atomic)
+            return new
         }
     }
 
-    private func read(_ file: URL) throws -> TaskItem {
+    private func read(_ file: URL) throws -> AppData {
+        let content: Data
         do {
-            return try JSONDecoder().decode(TaskItem.self, from: Data(contentsOf: file))
+            content = try Data(contentsOf: file)
         } catch CocoaError.fileReadNoSuchFile {
-            return .sample
+            return AppData()
         }
+        struct Version: Decodable { let version: Int }
+        guard try JSONDecoder().decode(Version.self, from: content).version <= AppData.currentVersion else {
+            throw Problem.newerFile
+        }
+        return try JSONDecoder().decode(AppData.self, from: content)
     }
 
     private func coordinated<T>(_ body: (URL) throws -> T) throws -> T {

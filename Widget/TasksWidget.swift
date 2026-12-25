@@ -17,103 +17,149 @@ struct TasksWidget: Widget {
                 .containerBackground(Color.card, for: .widget)
         }
         .configurationDisplayName("המשימות שלי")
-        .description("סימון משימה בלי לפתוח את האפליקציה")
+        .description("סימון משימות בלי לפתוח את האפליקציה")
         .supportedFamilies([.systemMedium])
     }
 }
 
 struct TaskEntry: TimelineEntry {
-    enum Problem { case notShared, unreadable }
-
     let date: Date
-    var task = TaskItem.sample
-    var problem: Problem?
+    var data = AppData()
+    var problem: String?
+
+    var today: Day { Day(date) }
+    var plan: WeekPlan { WeekPlan(tasks: data.tasks, week: today.weekStart, today: today) }
+
+    /// Invented tasks for the widget gallery.
+    static func sample(_ date: Date) -> TaskEntry {
+        let today = Day(date)
+        return TaskEntry(date: date, data: AppData(tasks: [
+            TaskItem(title: "להשקות את העציצים", schedule: .day(today), time: ClockTime(hour: 18, minute: 0)),
+            TaskItem(title: "לקרוא פרק בספר", schedule: .week(today.weekStart)),
+        ]))
+    }
 }
 
 struct TaskProvider: TimelineProvider {
     func placeholder(in context: Context) -> TaskEntry {
-        TaskEntry(date: .now)
+        .sample(.now)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TaskEntry) -> Void) {
-        completion(context.isPreview ? TaskEntry(date: .now) : entry(at: .now))
+        completion(context.isPreview ? .sample(.now) : entry(at: .now))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TaskEntry>) -> Void) {
         let now = entry(at: .now)
-        let calendar = Calendar(identifier: .gregorian)
+        let calendar = Calendar.gregorianHere
         var entries = [now]
-        // The date in the widget changes at midnight.
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now.date)) {
-            entries.append(TaskEntry(date: tomorrow, task: now.task, problem: now.problem))
+        // At midnight the date changes, and with it what belongs to today.
+        if let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now.date)) {
+            entries.append(TaskEntry(date: midnight, data: now.data, problem: now.problem))
         }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
     private func entry(at date: Date) -> TaskEntry {
         let store = TaskStore.current()
+        guard store.isShared else { return TaskEntry(date: date, problem: "אין אחסון משותף עם האפליקציה") }
         do {
-            return TaskEntry(date: date, task: try store.load(), problem: store.group == nil ? .notShared : nil)
+            return TaskEntry(date: date, data: try store.load())
         } catch {
-            return TaskEntry(date: date, problem: .unreadable)
+            return TaskEntry(date: date, problem: "לא ניתן לקרוא את המשימות")
         }
     }
 }
 
-/// A tap outside the circle opens the app. That is WidgetKit's default.
+/// A tap on a circle finishes the task. A tap on a task opens it in the app, and anywhere else opens the app.
 struct MediumWidgetView: View {
     let entry: TaskEntry
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        let plan = entry.plan
+        HStack(alignment: .top, spacing: 4) {
+            summary(plan)
             VStack(alignment: .leading, spacing: 0) {
-                Text(HebrewDate.weekday(entry.date))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accent)
-                Text(HebrewDate.day(entry.date))
-                    .font(.system(size: 42, weight: .bold))
-                    .foregroundStyle(Color.mainText)
-                Spacer(minLength: 0)
-                Text(entry.task.isDone ? "הכול בוצע" : "נשארה 1")
+                if let problem = entry.problem {
+                    message(problem)
+                } else if plan.left == 0 {
+                    message(plan.total == 0 ? "השבוע עוד ריק" : "הכול בוצע")
+                } else {
+                    ForEach(plan.open.prefix(4)) { row($0) }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, -6)
+    }
+
+    private func summary(_ plan: WeekPlan) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(HebrewText.weekday(entry.today))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.accent)
+            Text(String(entry.today.parts.day))
+                .font(.system(size: 42, weight: .bold))
+                .foregroundStyle(Color.mainText)
+            Spacer(minLength: 0)
+            if entry.problem == nil {
+                Text(HebrewText.left(plan.left))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Color.mainText)
-                ProgressView(value: entry.task.isDone ? 1 : 0)
+                ProgressView(value: plan.share)
                     .tint(Color.accent)
                     .accessibilityHidden(true)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(width: 66, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 0) {
-                row
-                Spacer(minLength: 0)
-                if let problem = entry.problem {
-                    Text(problem == .notShared ? "אין App Group: לא משותף עם האפליקציה" : "לא ניתן לקרוא את המשימה")
-                        .font(.caption2)
-                        .foregroundStyle(Color.secondText)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.vertical, 6)
+        .frame(width: 66, alignment: .leading)
     }
 
-    private var row: some View {
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color.secondText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func row(_ task: TaskItem) -> some View {
         HStack(spacing: 0) {
-            Button(intent: SetTaskDoneIntent(isDone: !entry.task.isDone)) {
-                DoneCircle(isDone: entry.task.isDone, size: 24)
-                    .frame(width: 44, height: 39)
+            Button(intent: FinishTaskIntent(task)) {
+                DoneCircle(isDone: false, color: entry.data.color(ofList: task.listID), size: 24)
+                    .frame(width: 44)
+                    .frame(maxHeight: .infinity)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(entry.task.isDone ? "ביטול הסימון: \(entry.task.title)" : "סימון כבוצע: \(entry.task.title)")
+            .accessibilityLabel("סימון כבוצע: \(task.title)")
 
-            Text(entry.task.title)
-                .font(.subheadline.weight(.medium))
-                .strikethrough(entry.task.isDone)
-                .foregroundStyle(entry.task.isDone ? Color.secondText : Color.mainText)
-                .lineLimit(1)
+            if let url = TaskLink.url(task.id) {
+                Link(destination: url) { text(task) }
+            } else {
+                text(task)
+            }
         }
-        .frame(height: 39)
+        .frame(height: 36)
+    }
+
+    private func text(_ task: TaskItem) -> some View {
+        HStack(spacing: 6) {
+            Text(task.title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.mainText)
+            Spacer(minLength: 0)
+            if let when = HebrewText.when(task, today: entry.today) {
+                Text(when)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(task.isNow(entry.today) ? Color.accent : Color.secondText)
+                    .layoutPriority(1)
+            }
+        }
+        .lineLimit(1)
+        .frame(maxHeight: .infinity)
+        .contentShape(.rect)
     }
 }

@@ -1,0 +1,273 @@
+import SwiftUI
+
+struct WeekScreen: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("weekByList") private var byList = false
+
+    var body: some View {
+        let plan = model.plan
+        List {
+            Section {
+                header(plan).plainRow(top: 12, bottom: 8)
+                if !byList {
+                    DayStrip(plan: plan).plainRow(bottom: 8)
+                    if model.selectedDay == nil, hasChips(plan) { ListChips().plainRow(bottom: 4) }
+                }
+            }
+            content(plan)
+        }
+        .taskList()
+        .contentMargins(.top, 0, for: .scrollContent)
+        .onChange(of: byList) { model.filter = .all; model.selectedDay = nil }
+    }
+
+    // MARK: Header
+
+    private func header(_ plan: WeekPlan) -> some View {
+        HStack(alignment: .top) {
+            ScreenTitle(title: HebrewText.weekName(plan.start, today: model.today), subtitle: subtitle(plan))
+            Picker("תצוגה", selection: $byList.animation(.snappy)) {
+                Image(systemName: "calendar").accessibilityLabel("לפי יום").tag(false)
+                Image(systemName: "list.bullet").accessibilityLabel("לפי רשימה").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.large)
+            .frame(width: 108)
+            .padding(.top, 6)
+        }
+    }
+
+    private func subtitle(_ plan: WeekPlan) -> String {
+        let range = HebrewText.weekRange(plan.start)
+        return plan.total == 0 ? range : "\(range), \(plan.done.count) מתוך \(plan.total) בוצעו"
+    }
+
+    private func hasChips(_ plan: WeekPlan) -> Bool {
+        !model.data.lists.isEmpty && (model.filter != .all || !plan.open.isEmpty)
+    }
+
+    // MARK: Content
+
+    @ViewBuilder private func content(_ plan: WeekPlan) -> some View {
+        if let day = model.selectedDay, !byList {
+            dayContent(day, plan)
+        } else if plan.open.isEmpty {
+            closedContent(plan)
+        } else if byList {
+            listContent(plan)
+        } else {
+            weekContent(plan)
+        }
+    }
+
+    @ViewBuilder private func weekContent(_ plan: WeekPlan) -> some View {
+        if plan.start == model.today.weekStart {
+            let later = plan.days.filter { $0.day > model.today + 1 }.flatMap(\.open) + plan.loose
+            group("היום", plan.days.first { $0.day == model.today }?.open ?? []) { $0.time?.text }
+            group("מחר", plan.days.first { $0.day == model.today + 1 }?.open ?? []) { $0.time?.text }
+            group("בהמשך השבוע", later) { HebrewText.when($0, today: model.today) }
+        } else {
+            ForEach(plan.days) { day in
+                group("\(HebrewText.weekday(day.day)), \(HebrewText.dayAndMonth(day.day))", day.open) { $0.time?.text }
+            }
+            group("במהלך השבוע", plan.loose) { _ in nil }
+        }
+    }
+
+    @ViewBuilder private func dayContent(_ day: Day, _ plan: WeekPlan) -> some View {
+        let open = plan.days.first { $0.day == day }?.open ?? []
+        let done = plan.done.filter { $0.day == day && !model.justDone.contains($0.task.id) }
+        let relative = HebrewText.name(day, today: model.today)
+        let title = day == model.today || day == model.today + 1 ? relative : HebrewText.weekday(day)
+        group("\(title), \(HebrewText.dayAndMonth(day))", open) { $0.time?.text }
+        if !done.isEmpty {
+            Section {
+                ForEach(done) { entry in
+                    TaskRow(task: entry.task, isDone: true) { model.reopen(entry) }
+                }
+            } header: { SectionTitle(text: "בוצע") }
+        }
+        if open.isEmpty && done.isEmpty {
+            Text("אין משימות ביום הזה.")
+                .foregroundStyle(Color.secondText)
+                .frame(maxWidth: .infinity)
+                .plainRow(top: 40)
+        }
+    }
+
+    @ViewBuilder private func listContent(_ plan: WeekPlan) -> some View {
+        let groups = Dictionary(grouping: plan.open, by: \.listID)
+        ForEach(model.visibleLists.filter { groups[$0] != nil }, id: \.self) { id in
+            let tasks = groups[id] ?? []
+            Section {
+                HStack {
+                    Text(model.listName(id))
+                    Spacer()
+                    Text("\(tasks.count { !$0.isDone })")
+                }
+                .font(.callout.weight(.bold))
+                .foregroundStyle(model.data.color(ofList: id))
+                .padding(.top, 12)
+                .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18))
+                .listRowBackground(Color.card)
+                .listRowSeparator(.hidden)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                ForEach(tasks) { task in
+                    TaskRow(task: task, trailing: HebrewText.when(task, today: model.today), minHeight: 48)
+                        .listRowSeparator(.hidden)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func closedContent(_ plan: WeekPlan) -> some View {
+        if model.filter != .all {
+            Text("אין משימות פתוחות ברשימה הזאת השבוע.")
+                .foregroundStyle(Color.secondText)
+                .frame(maxWidth: .infinity)
+                .plainRow(top: 40)
+        } else if plan.start < model.today.weekStart {
+            if plan.done.isEmpty {
+                Text("לא נרשמו משימות בשבוע הזה.")
+                    .foregroundStyle(Color.secondText)
+                    .frame(maxWidth: .infinity)
+                    .plainRow(top: 40)
+            } else {
+                Section {
+                    ForEach(plan.done) { entry in
+                        TaskRow(task: entry.task, trailing: HebrewText.weekday(entry.day), isDone: true) { model.reopen(entry) }
+                    }
+                } header: { SectionTitle(text: "בוצע") }
+            }
+            button("חזרה להשבוע", prominent: false) { model.showWeek(model.today.weekStart) }
+        } else if plan.total == 0 {
+            BigState(symbol: "plus", ring: .ringTrack, mark: .secondText,
+                     title: "\(HebrewText.weekName(plan.start, today: model.today)) עוד ריק",
+                     text: "הוסף משימה חדשה, או בחר מה לקדם מהרשימות שלך.")
+                .plainRow()
+            if model.data.tasks.contains(where: { !$0.isDone && $0.schedule == .unplanned }) {
+                button("בחירה מהרשימות", prominent: true) { model.sheet = .plan }
+            }
+        } else {
+            BigState(symbol: "checkmark", ring: .accent, mark: .accent, title: "הכול בוצע",
+                     text: plan.done.count == 1 ? "משימה אחת בוצעה." : "\(plan.done.count) משימות בוצעו השבוע.")
+                .plainRow()
+            button("לתכנן את השבוע הבא", prominent: false) { model.showWeek(plan.start + 7) }
+        }
+    }
+
+    private func button(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.bold))
+                .foregroundStyle(prominent ? Color.onAccent : Color.mainText)
+                .padding(.horizontal, 30)
+                .frame(minHeight: 54)
+                .background(prominent ? Color.accent : Color.control, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .plainRow(top: 12)
+    }
+
+    @ViewBuilder private func group(_ title: String, _ tasks: [TaskItem], trailing: @escaping (TaskItem) -> String?) -> some View {
+        if !tasks.isEmpty {
+            Section {
+                ForEach(tasks) { TaskRow(task: $0, trailing: trailing($0)) }
+            } header: { SectionTitle(text: title) }
+        }
+    }
+}
+
+/// Seven days with a ring each, Sunday first. Swipe to see another week.
+private struct DayStrip: View {
+    let plan: WeekPlan
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(plan.days) { day in
+                button(day).frame(maxWidth: .infinity)
+            }
+        }
+        .contentShape(.rect)
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { drag in
+            guard abs(drag.translation.width) > abs(drag.translation.height) * 2 else { return }
+            // The next week is on the left, so the finger pulls it in to the right.
+            model.showWeek(model.week + (drag.translation.width > 0 ? 7 : -7))
+        })
+        .accessibilityAction(named: "השבוע הבא") { model.showWeek(model.week + 7) }
+        .accessibilityAction(named: "השבוע הקודם") { model.showWeek(model.week - 7) }
+    }
+
+    private func button(_ day: WeekPlan.DayPlan) -> some View {
+        let isToday = day.day == model.today
+        let isSelected = day.day == model.selectedDay
+        return Button {
+            withAnimation(.snappy) { model.selectedDay = isSelected ? nil : day.day }
+        } label: {
+            VStack(spacing: 6) {
+                Text(HebrewText.weekdayLetters[day.day.weekday])
+                    .font(.footnote.weight(isToday ? .bold : .medium))
+                    .foregroundStyle(isToday ? Color.accent : Color.secondText)
+                ZStack {
+                    if isToday {
+                        Circle().fill(Color.accent).padding(6)
+                    } else if isSelected {
+                        Circle().fill(Color.control).padding(6)
+                    }
+                    Circle().inset(by: 1.75).stroke(Color.ringTrack, lineWidth: 3.5)
+                    Circle().inset(by: 1.75).trim(from: 0, to: day.share)
+                        .stroke(Color.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(day.day.parts.day)")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(isToday ? Color.onAccent : Color.mainText)
+                }
+                .frame(width: 44, height: 44)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(HebrewText.weekday(day.day)), \(HebrewText.dayAndMonth(day.day))")
+        .accessibilityValue("\(day.doneCount) מתוך \(day.total) בוצעו")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Filters the week by list.
+private struct ListChips: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                chip("הכול", .all, color: nil)
+                ForEach(model.visibleLists, id: \.self) { id in
+                    chip(model.listName(id), .only(id), color: model.data.color(ofList: id))
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+    }
+
+    private func chip(_ name: String, _ filter: AppModel.ListFilter, color: Color?) -> some View {
+        let isSelected = model.filter == filter
+        return Button {
+            withAnimation(.snappy) { model.filter = isSelected ? .all : filter }
+        } label: {
+            HStack(spacing: 8) {
+                if let color { Circle().fill(color).frame(width: 10, height: 10) }
+                Text(name).font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(isSelected ? Color.screen : Color.mainText)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(isSelected ? Color.mainText : Color.card, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

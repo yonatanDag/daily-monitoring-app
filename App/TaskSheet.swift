@@ -1,0 +1,185 @@
+import SwiftUI
+
+/// Everything about one task. Nothing is saved before "שמירה".
+struct TaskSheet: View {
+    let original: TaskItem
+    @State private var draft: TaskItem
+    @State private var newStep = ""
+    @State private var showsTime = false
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var addsStep: Bool
+
+    init(task: TaskItem) {
+        original = task
+        _draft = State(initialValue: task)
+    }
+
+    var body: some View {
+        SheetFrame(action: "שמירה", isEnabled: !QuickText.clean(draft.title).isEmpty, onAction: save) {
+            TextField("שם המשימה", text: $draft.title, axis: .vertical)
+                .font(.title2.weight(.heavy))
+                .foregroundStyle(Color.mainText)
+
+            ScheduleChips(schedule: draft.schedule, today: model.today, onSelect: select)
+
+            SheetCard {
+                Button { openTime() } label: { ValueRow(name: "שעה", value: draft.time?.text ?? "לא נקבעה") }
+                    .buttonStyle(.plain)
+                if showsTime {
+                    HStack {
+                        DatePicker("שעה", selection: time, displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.wheel)
+                            .labelsHidden()
+                            .frame(height: 150)
+                            .clipped()
+                        Button("הסרה") {
+                            withAnimation(.snappy) { (draft.time, showsTime) = (nil, false) }
+                        }
+                        .foregroundStyle(Color.delete)
+                        .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .padding(.horizontal, 18)
+                }
+                ListMenu(listID: $draft.listID)
+                Menu {
+                    Picker("חזרה", selection: repeats) {
+                        Text(HebrewText.repeats(nil)).tag(RepeatRule?.none)
+                        ForEach(RepeatRule.allCases, id: \.self) { Text(HebrewText.repeats($0)).tag(Optional($0)) }
+                    }
+                } label: {
+                    ValueRow(name: "חזרה", value: HebrewText.repeats(draft.repeats))
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text("צעדים")
+                .font(.headline)
+                .foregroundStyle(Color.mainText)
+                .padding(.top, 6)
+                .accessibilityAddTraits(.isHeader)
+            SheetCard {
+                ForEach($draft.steps) { step($0) }
+                TextField("הוספת צעד", text: $newStep, prompt: Text("הוספת צעד").foregroundStyle(Color.accent))
+                    .font(.body.weight(.medium))
+                    .focused($addsStep)
+                    .submitLabel(.next)
+                    .onSubmit {
+                        addStep()
+                        addsStep = true
+                    }
+                    .padding(.horizontal, 18)
+            }
+
+            TextField("הערות", text: $draft.note, prompt: Text("פרטים, קישורים, מספרים"), axis: .vertical)
+                .font(.body)
+                .lineLimit(2...)
+                .padding(18)
+                .background(Color.sheetCard, in: .rect(cornerRadius: 22))
+
+            Button("מחיקת המשימה", role: .destructive) {
+                dismiss()
+                model.delete(original)
+            }
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Color.delete)
+            .frame(maxWidth: .infinity, minHeight: 54)
+        }
+        .presentationDetents([.large])
+        .interactiveDismissDisabled(draft != original || !newStep.isEmpty)
+    }
+
+    private func step(_ step: Binding<Step>) -> some View {
+        HStack(spacing: 12) {
+            Button { step.wrappedValue.isDone.toggle() } label: {
+                DoneCircle(isDone: step.wrappedValue.isDone, color: .accent, size: 24)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel(step.wrappedValue.isDone ? "ביטול הסימון: \(step.wrappedValue.title)" : "סימון כבוצע: \(step.wrappedValue.title)")
+            TextField("צעד", text: step.title, axis: .vertical)
+                .font(.body.weight(.medium))
+                .strikethrough(step.wrappedValue.isDone)
+                .foregroundStyle(step.wrappedValue.isDone ? Color.secondText : Color.mainText)
+            Button {
+                let id = step.wrappedValue.id
+                withAnimation(.snappy) { draft.steps.removeAll { $0.id == id } }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Color.secondText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("מחיקת הצעד: \(step.wrappedValue.title)")
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+    }
+
+    // MARK: Editing
+
+    private func select(_ schedule: Schedule) {
+        withAnimation(.snappy) {
+            draft.schedule = schedule
+            // A time and a repeat need a day.
+            if schedule.day == nil { (draft.time, draft.repeats, showsTime) = (nil, nil, false) }
+        }
+    }
+
+    private func needDay() {
+        if draft.schedule.day == nil { draft.schedule = .day(model.today) }
+    }
+
+    private func openTime() {
+        withAnimation(.snappy) {
+            if draft.time == nil {
+                draft.time = ClockTime(hour: 9, minute: 0)
+                needDay()
+                showsTime = true
+            } else {
+                showsTime.toggle()
+            }
+        }
+    }
+
+    private var time: Binding<Date> {
+        Binding {
+            let minutes = draft.time?.minutes ?? 540
+            return Calendar.gregorianHere.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+        } set: { draft.time = ClockTime($0) }
+    }
+
+    private var repeats: Binding<RepeatRule?> {
+        Binding { draft.repeats } set: { rule in
+            draft.repeats = rule
+            if rule != nil { needDay() }
+        }
+    }
+
+    private func addStep() {
+        let title = QuickText.clean(newStep)
+        guard !title.isEmpty else { return }
+        withAnimation(.snappy) { draft.steps.append(Step(title: title)) }
+        newStep = ""
+    }
+
+    /// Writes only what was changed here, so a tick in the widget meanwhile is kept.
+    private func save() {
+        addStep()
+        draft.title = QuickText.clean(draft.title)
+        draft.steps.removeAll { QuickText.clean($0.title).isEmpty }
+        let (old, new) = (original, draft)
+        let saved = model.update { data in
+            guard let index = data.tasks.firstIndex(where: { $0.id == old.id }) else { return }
+            if new.title != old.title { data.tasks[index].title = new.title }
+            if new.note != old.note { data.tasks[index].note = new.note }
+            if new.listID != old.listID { data.tasks[index].listID = new.listID }
+            if new.schedule != old.schedule { data.tasks[index].schedule = new.schedule }
+            if new.time != old.time { data.tasks[index].time = new.time }
+            if new.repeats != old.repeats { data.tasks[index].repeats = new.repeats }
+            if new.steps != old.steps { data.tasks[index].steps = new.steps }
+        }
+        if saved { dismiss() }
+    }
+}

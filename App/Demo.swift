@@ -1,0 +1,72 @@
+#if DEBUG
+import Foundation
+
+/// Invented tasks on a fixed day, for the screenshots of the build: `-demo week`.
+@MainActor
+enum Demo {
+    private static let screen = UserDefaults.standard.string(forKey: "demo")
+
+    static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00" : "" }
+
+    static func model() -> AppModel? {
+        guard let screen else { return nil }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "demo")
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let today = Day(year: 2026, month: 12, day: 24)
+        let store = TaskStore(folder: folder)
+        _ = try? store.update { data in
+            if screen != "empty" { data = sample(today, allDone: screen == "done") }
+        }
+        UserDefaults.standard.set(screen == "bylist", forKey: "weekByList")
+
+        let noon = today.date()
+        let model = AppModel(store: store, clock: { noon })
+        switch screen {
+        case "lists": model.tab = .lists
+        case "list": (model.tab, model.listPath) = (.lists, ["home"])
+        case "day": model.selectedDay = today - 2
+        case "add": model.sheet = .add
+        case "task": model.sheet = .task("table")
+        default: break
+        }
+        return model
+    }
+
+    private static func sample(_ today: Day, allDone: Bool) -> AppData {
+        func task(_ id: String, _ title: String, _ list: String?, _ schedule: Schedule, _ hour: Int? = nil, done: Day? = nil) -> TaskItem {
+            TaskItem(
+                id: id, title: title, listID: list, schedule: schedule,
+                time: hour.flatMap { ClockTime(hour: $0, minute: 30) },
+                isDone: done != nil || allDone, doneOn: done ?? (allDone ? today : nil))
+        }
+        let week = Schedule.week(today.weekStart)
+        var data = AppData(lists: [
+            TaskList(id: "home", name: "בית", color: 0),
+            TaskList(id: "garden", name: "גינה", color: 1),
+            TaskList(id: "books", name: "ספרים", color: 2),
+            TaskList(id: "trip", name: "טיול לצפון", color: 3),
+        ])
+        data.tasks = [
+            task("table", "להזמין שולחן במסעדה (4 אנשים)", "home", .day(today), 18),
+            task("plants", "להשקות את העציצים", "garden", .day(today), 20),
+            task("readme", "לקרוא את ה-README עד 10:00", "books", .day(today + 1)),
+            task("novel", "Chapter 3 of the novel", "books", .day(today + 1)),
+            task("map", "לבחור מסלול הליכה ולבדוק מה מזג האוויר הצפוי בסוף השבוע", "trip", .day(today + 2)),
+            task("boxes", "לסדר את הארגזים במחסן", "home", week),
+            task("seeds", "לקנות זרעים", "garden", week),
+            task("gift", "רעיון למתנה", nil, week),
+            task("old1", "להחליף נורה", "home", .day(today - 4), done: today - 4),
+            task("old2", "להחזיר ספר", "books", .day(today - 2), done: today - 2),
+            task("old3", "לגזום את השיחים", "garden", .day(today - 2), done: today - 2),
+        ]
+        if !allDone {
+            data.tasks.append(task("tent", "לבדוק את האוהל", "trip", .unplanned))
+        }
+        data.tasks[0].note = "לשאול על מקום ליד החלון."
+        data.tasks[0].steps = [Step(title: "לברר שעות פתיחה", isDone: true), Step(title: "להתקשר")]
+        return data
+    }
+}
+#endif

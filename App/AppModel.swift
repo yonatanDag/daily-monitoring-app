@@ -1,0 +1,229 @@
+import SwiftUI
+import WidgetKit
+
+/// What the screens show, and the only way for them to change it.
+@MainActor @Observable
+final class AppModel {
+    enum Tab { case week, lists }
+
+    enum Sheet: Identifiable, Hashable {
+        case add
+        case task(String)
+        case plan
+
+        var id: Self { self }
+    }
+
+    enum ListFilter: Hashable {
+        case all
+        case only(String?)
+    }
+
+    struct Toast: Identifiable {
+        let id = UUID()
+        let text: String
+        var undo: (@MainActor () -> Void)?
+    }
+
+    private(set) var data = AppData()
+    private(set) var today: Day
+    /// Tasks ticked a moment ago. They stay in place so the tick can be seen.
+    private(set) var justDone: Set<String> = []
+    private(set) var problem: String?
+
+    var tab = Tab.week
+    var week: Day
+    var selectedDay: Day?
+    var filter = ListFilter.all
+    /// Open list screens. nil is the general list.
+    var listPath: [String?] = []
+    var sheet: Sheet?
+    var toast: Toast?
+
+    private let store: TaskStore
+    private let clock: () -> Date
+
+    init(store: TaskStore, clock: @escaping () -> Date = { .now }) {
+        self.store = store
+        self.clock = clock
+        today = Day(clock())
+        week = Day(clock()).weekStart
+        reload()
+    }
+
+    static func launch() -> AppModel {
+        #if DEBUG
+        if let demo = Demo.model() { return demo }
+        #endif
+        return AppModel(store: .current())
+    }
+
+    var isShared: Bool { store.isShared }
+    var now: ClockTime { ClockTime(clock()) }
+
+    var plan: WeekPlan {
+        WeekPlan(tasks: data.tasks.filter(matchesFilter), week: week, today: today, keeping: justDone)
+    }
+
+    var openTasks: [TaskItem] {
+        data.tasks.filter { !$0.isDone }
+    }
+
+    func listName(_ id: String?) -> String {
+        data.list(id)?.name ?? "כללי"
+    }
+
+    func open(inList id: String?) -> [TaskItem] {
+        data.tasks
+            .filter { $0.listID == id && (!$0.isDone || justDone.contains($0.id)) }
+            .sorted(by: WeekPlan.order)
+    }
+
+    func done(inList id: String?) -> [TaskItem] {
+        data.tasks
+            .filter { $0.listID == id && $0.isDone && !justDone.contains($0.id) }
+            .sorted { ($0.doneOn ?? today, $0.createdAt) > ($1.doneOn ?? today, $1.createdAt) }
+    }
+
+    /// The general list shows only when something is in it.
+    var visibleLists: [String?] {
+        let hasGeneral = data.tasks.contains { $0.listID == nil }
+        return (hasGeneral ? [nil] : []) + data.lists.map(\.id)
+    }
+
+    // MARK: Changes
+
+    /// The widget may have changed the tasks, and the day may be a new one.
+    func reload() {
+        let newToday = Day(clock())
+        if newToday != today {
+            if week == today.weekStart { week = newToday.weekStart }
+            selectedDay = nil
+            today = newToday
+        }
+        do {
+            data = try store.load()
+            problem = nil
+        } catch {
+            problem = "לא ניתן לקרוא את המשימות. \(error.localizedDescription)"
+        }
+    }
+
+    @discardableResult
+    func update(_ change: (inout AppData) -> Void) -> Bool {
+        do {
+            let updated = try store.update(change)
+            withAnimation(.snappy) {
+                data = updated
+                problem = nil
+                if case .only(let id) = filter, id != nil, updated.list(id) == nil { filter = .all }
+            }
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.tasks)
+            return true
+        } catch {
+            problem = "השינוי לא נשמר. \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    func toggle(_ task: TaskItem) {
+        guard let before = data.task(task.id) else { return }
+        guard !before.isDone else {
+            justDone.remove(task.id)
+            update { $0.reopen(task.id) }
+            return
+        }
+        justDone.insert(task.id)
+        guard update({ [today] in $0.finish(task.id, today: today) }) else {
+            justDone.remove(task.id)
+            return
+        }
+        show(before.repeats == nil ? "בוצע" : "בוצע. המשימה עברה למועד הבא", undoTo: before)
+        Task {
+            try? await Task.sleep(for: .seconds(0.7))
+            withAnimation(.snappy) { _ = justDone.remove(task.id) }
+        }
+    }
+
+    func reopen(_ entry: WeekPlan.DoneEntry) {
+        update { $0.reopen(entry.task.id, occurrence: entry.isOccurrence ? entry.day : nil) }
+    }
+
+    func moveToTomorrow(_ task: TaskItem) {
+        guard let before = data.task(task.id) else { return }
+        if update({ [today] in $0.reschedule(task.id, to: .day(today + 1)) }) {
+            show("עבר למחר", undoTo: before)
+        }
+    }
+
+    func delete(_ task: TaskItem) {
+        guard let before = data.task(task.id) else { return }
+        if update({ $0.tasks.removeAll { $0.id == task.id } }) {
+            show("המשימה נמחקה", undoTo: before)
+        }
+    }
+
+    func add(_ task: TaskItem) -> Bool {
+        guard update({ $0.tasks.append(task) }) else { return false }
+        let place = switch task.schedule {
+        case .unplanned: "לרשימה \(listName(task.listID))"
+        case .day(let day): "ל\(HebrewText.name(day, today: today))"
+        case .week(let start): "ל\(HebrewText.weekName(start, today: today))"
+        }
+        toast = Toast(text: "נוסף \(place)") { [weak self] in
+            self?.update { $0.tasks.removeAll { $0.id == task.id } }
+        }
+        return true
+    }
+
+    private func show(_ text: String, undoTo task: TaskItem) {
+        toast = Toast(text: text) { [weak self] in
+            self?.justDone.remove(task.id)
+            self?.update { $0.restore(task) }
+        }
+    }
+
+    // MARK: Moving around
+
+    func open(_ url: URL) {
+        guard let id = TaskLink.taskID(url) else { return }
+        reload()
+        if data.task(id) != nil { sheet = .task(id) }
+    }
+
+    func select(_ newTab: Tab) {
+        if tab == newTab {
+            // A second tap returns to the start of the tab.
+            showWeek(today.weekStart)
+            listPath = []
+        }
+        tab = newTab
+    }
+
+    func showWeek(_ start: Day) {
+        withAnimation(.snappy) {
+            week = start
+            selectedDay = nil
+        }
+    }
+
+    /// Where a new task goes when the text says nothing about it.
+    var newTaskSchedule: Schedule {
+        guard tab == .week else { return .unplanned }
+        if let selectedDay, selectedDay >= today { return .day(selectedDay) }
+        return .week(max(week, today.weekStart))
+    }
+
+    var newTaskList: String? {
+        if tab == .lists { return listPath.last ?? nil }
+        if case .only(let id) = filter { return id }
+        return nil
+    }
+
+    private func matchesFilter(_ task: TaskItem) -> Bool {
+        switch filter {
+        case .all: true
+        case .only(let id): task.listID == id
+        }
+    }
+}

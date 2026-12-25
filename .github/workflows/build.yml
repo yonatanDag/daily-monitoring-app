@@ -28,26 +28,35 @@ jobs:
 
       - name: Test
         run: |
-          xcodebuild test -project MyTasks.xcodeproj -scheme MyTasks \
+          bash scripts/xcode.sh test -project MyTasks.xcodeproj -scheme MyTasks \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
             -derivedDataPath build/simulator
 
-      # Shows that the app starts.
+      # Every screen with invented tasks, at 428 x 926 points.
       - name: Screenshots
-        continue-on-error: true
         run: |
           mkdir -p build/screens
           phone="$(xcrun simctl create shots 'iPhone 12 Pro Max' com.apple.CoreSimulator.SimRuntime.iOS-26-5)"
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl install "$phone" build/simulator/Build/Products/Debug-iphonesimulator/MyTasks.app
+          shoot() {
+            xcrun simctl launch --terminate-running-process "$phone" com.hamesimot.tasks -demo "$1"
+            sleep 5
+            xcrun simctl io "$phone" screenshot "build/screens/$2-$1.png"
+          }
+          # The first start is slow.
+          shoot week warmup && sleep 10
           for look in light dark; do
             xcrun simctl ui "$phone" appearance "$look"
-            xcrun simctl launch --terminate-running-process "$phone" com.hamesimot.tasks
-            sleep 8
-            xcrun simctl io "$phone" screenshot "build/screens/$look.png"
+            for screen in week bylist day lists list task add empty done; do shoot "$screen" "$look"; done
           done
+          xcrun simctl ui "$phone" appearance light
+          xcrun simctl ui "$phone" content_size accessibility-large
+          for screen in week lists task; do shoot "$screen" large; done
+          rm build/screens/warmup-week.png
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
         with:
           name: screenshots
           path: build/screens
@@ -65,18 +74,19 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
+          echo "NAME=Tasks-build$(sed -nE 's/.*CURRENT_PROJECT_VERSION: "([0-9]+)".*/\1/p' project.yml)" >> "$GITHUB_ENV"
 
       - name: Build for a device, signing off
         run: |
-          xcodebuild build -project MyTasks.xcodeproj -scheme MyTasks -configuration Release \
+          bash scripts/xcode.sh build -project MyTasks.xcodeproj -scheme MyTasks -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/device \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Package the .ipa
-        run: bash scripts/package-ipa.sh build/device/Build/Products/Release-iphoneos/MyTasks.app build/Tasks-build4.ipa
+        run: bash scripts/package-ipa.sh build/device/Build/Products/Release-iphoneos/MyTasks.app "build/$NAME.ipa"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Tasks-build4
-          path: build/Tasks-build4.ipa
+          name: ${{ env.NAME }}
+          path: build/${{ env.NAME }}.ipa
           if-no-files-found: error

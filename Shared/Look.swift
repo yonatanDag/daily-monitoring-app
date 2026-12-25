@@ -5,14 +5,39 @@ enum WidgetKind {
     static let tasks = "tasks"
 }
 
+/// Links from the widget into the app. They never leave the phone.
+enum TaskLink {
+    static let scheme = "hamesimot"
+
+    static func url(_ taskID: String) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = scheme
+        parts.host = "task"
+        parts.queryItems = [URLQueryItem(name: "id", value: taskID)]
+        return parts.url
+    }
+
+    static func taskID(_ url: URL) -> String? {
+        guard url.scheme == scheme, url.host() == "task" else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
+    }
+}
+
 extension Color {
     static let screen = Color(light: 0xF2F2F7, dark: 0x000000)
     static let card = Color(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let sheet = Color(light: 0xF2F2F7, dark: 0x1C1C1E)
+    static let sheetCard = Color(light: 0xFFFFFF, dark: 0x2C2C2E)
     static let mainText = Color(light: 0x000000, dark: 0xFFFFFF)
     static let secondText = Color(light: 0x63636A, dark: 0xA1A1A8)
+    static let line = Color(light: 0xE6E6EB, dark: 0x38383A)
+    static let control = Color(light: 0xE4E4EA, dark: 0x3A3A3D)
+    static let ringTrack = Color(light: 0xDCDCE3, dark: 0x3A3A3D)
     static let accent = Color(light: 0x0B66E4, dark: 0x4AA3FF)
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x00182F)
+    static let delete = Color(light: 0xC4281C, dark: 0xFF7A70)
 
-    private init(light: UInt32, dark: UInt32) {
+    fileprivate init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in
             let hex = traits.userInterfaceStyle == .dark ? dark : light
             return UIColor(
@@ -25,27 +50,42 @@ extension Color {
     }
 }
 
-enum HebrewDate {
-    private static let days = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]
+enum ListColor {
+    private static let palette = [
+        Color(light: 0x0B66E4, dark: 0x4AA3FF),
+        Color(light: 0x1F7A38, dark: 0x4CC26A),
+        Color(light: 0x0F766E, dark: 0x3DBFB3),
+        Color(light: 0xC2410C, dark: 0xFF8A4C),
+        Color(light: 0xB4236A, dark: 0xFF6FA8),
+        Color(light: 0x8A5A00, dark: 0xD9A53A),
+        Color(light: 0x5B5B66, dark: 0xA6A6B0),
+    ]
+    static let names = ["כחול", "ירוק", "טורקיז", "כתום", "ורוד", "זהב", "אפור"]
+    static let count = 7
+    /// The general list has no color of its own.
+    static let general = palette[6]
 
-    static func weekday(_ date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
-        days[calendar.component(.weekday, from: date) - 1]
+    static func color(_ index: Int) -> Color {
+        palette.indices.contains(index) ? palette[index] : general
     }
+}
 
-    static func day(_ date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
-        String(calendar.component(.day, from: date))
+extension AppData {
+    func color(ofList id: String?) -> Color {
+        list(id).map { ListColor.color($0.color) } ?? ListColor.general
     }
 }
 
 /// The mark inside a done circle is cut out, so it stays visible on tinted Home Screens too.
 struct DoneCircle: View {
     let isDone: Bool
+    let color: Color
     let size: CGFloat
 
     var body: some View {
         Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
             .resizable()
             .frame(width: size, height: size)
-            .foregroundStyle(Color.accent)
+            .foregroundStyle(color)
     }
 }
