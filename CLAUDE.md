@@ -64,10 +64,11 @@ Swipe a row to tick it, or to move it to tomorrow.
 - The large one has a + that opens the sheet for a new task (`hamesimot://add`).
 - "What I chose" is the task picker in the app, and the "להציג בווידג'ט" switch in a task. A done task leaves, and the next chosen one moves up.
 - Automatic shows every open task of now: this week's, and those without a day. The most important come first, and each row shows its importance. The person asked that the widget is full as long as there are tasks.
+- The person wants to read the whole name of a task: small text on two lines, in the rows and on the Lock Screen.
 - Fewer tasks than rows: keep the row height and leave the rest empty. None: "הכול בוצע".
 - Reload the widget's timeline after each change in the app, and add an entry at midnight.
 
-**Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. Since build 15 every new task must have a choice. An older task without one counts as 3 and shows "?", and cannot be saved before one is chosen. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance. A list can be sorted by date, by importance or by hand ("הסדר שלי"). An open task without a date and with a choice of 4 or 5 shows in the current week too ("חשוב, בלי תאריך").
+**Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. Since build 15 every new task must have a choice. An older task without one counts as 3 and shows "?", and cannot be saved before one is chosen. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance. A list can be sorted by date, by importance or by hand ("הסדר שלי", a sheet with drag handles). "הכול" in "רשימות" shows the open tasks of all lists, the most important first. An open task without a date and with a choice of 4 or 5 shows in the current week too ("חשוב, בלי תאריך").
 
 **Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch.
 

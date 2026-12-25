@@ -17,10 +17,7 @@ final class AppModel {
         var id: Self { self }
     }
 
-    enum ListFilter: Hashable {
-        case all
-        case only(String?)
-    }
+    typealias ListFilter = WidgetContent.Lists
 
     struct Toast: Identifiable {
         let id = UUID()
@@ -40,8 +37,8 @@ final class AppModel {
     var week: Day
     var selectedDay: Day?
     var filter = ListFilter.all
-    /// Open list screens. nil is the general list.
-    var listPath: [String?] = []
+    /// Open list screens.
+    var listPath: [ListFilter] = []
     var sheet: Sheet?
     var toast: Toast?
 
@@ -80,7 +77,11 @@ final class AppModel {
     }
 
     func open(inList id: String?, order: ListOrder = .byDate) -> [TaskItem] {
-        data.openTasks(inList: id, order: order, today: today, keeping: justDone)
+        data.openTasks(in: .only(id), order: order, today: today, keeping: justDone)
+    }
+
+    var openByImportance: [TaskItem] {
+        data.openTasks(in: .all, order: .byImportance, today: today, keeping: justDone)
     }
 
     /// Open tasks first, then the done ones.
@@ -289,8 +290,8 @@ final class AppModel {
     }
 
     var newTaskList: String? {
-        if tab == .lists { return listPath.last ?? nil }
-        if case .only(let id) = filter { return id }
+        let lists = tab == .lists ? listPath.last : filter
+        if case .only(let id)? = lists { return id }
         return nil
     }
 

@@ -50,7 +50,7 @@ jobs:
           shoot week warmup && sleep 10
           for look in light dark; do
             xcrun simctl ui "$phone" appearance "$look"
-            for screen in week bylist day lists list task add empty done choose settings guide search widgets; do shoot "$screen" "$look"; done
+            for screen in week bylist day lists list task add empty done choose settings guide search all arrange widgets; do shoot "$screen" "$look"; done
           done
           xcrun simctl ui "$phone" appearance light
           xcrun simctl ui "$phone" content_size accessibility-large

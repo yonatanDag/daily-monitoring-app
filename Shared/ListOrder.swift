@@ -7,9 +7,9 @@ enum ListOrder: String, CaseIterable, Sendable {
 
 extension AppData {
     /// - Parameter keeping: tasks that were ticked a moment ago and still show in their place.
-    func openTasks(inList id: String?, order: ListOrder, today: Day, keeping: Set<String> = []) -> [TaskItem] {
+    func openTasks(in lists: WidgetContent.Lists, order: ListOrder, today: Day, keeping: Set<String> = []) -> [TaskItem] {
         let tasks = tasks
-            .filter { $0.listID == id && (!$0.isDone || keeping.contains($0.id)) }
+            .filter { (lists == .all || lists == .only($0.listID)) && (!$0.isDone || keeping.contains($0.id)) }
             .sorted(by: WeekPlan.order)
         // Tasks with the same rank stay by date.
         func sorted(_ rank: (TaskItem) -> Int) -> [TaskItem] {

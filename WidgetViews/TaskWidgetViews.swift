@@ -57,9 +57,9 @@ private struct SmallView: View {
                         .padding(.leading, -9)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(task.title)
-                            .font(.subheadline.weight(.medium))
+                            .font(.rowTitle)
                             .foregroundStyle(Color.mainText)
-                            .lineLimit(2)
+                            .lineLimit(3)
                         HStack(spacing: 6) {
                             When(task: task, today: state.today)
                             ImportanceBadge(task, today: state.today)
@@ -175,16 +175,22 @@ private struct Rows: View {
     private func text(_ task: TaskItem) -> some View {
         HStack(spacing: 6) {
             Text(task.title)
-                .font(.subheadline.weight(.medium))
+                .font(.rowTitle)
                 .foregroundStyle(Color.mainText)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
             Spacer(minLength: 0)
-            When(task: task, today: state.today).layoutPriority(1)
+            When(task: task, today: state.today).lineLimit(1).layoutPriority(1)
             ImportanceBadge(task, today: state.today).layoutPriority(1)
         }
-        .lineLimit(1)
         .frame(maxHeight: .infinity)
         .contentShape(.rect)
     }
+}
+
+private extension Font {
+    /// Small and tight, so that two lines of a long name fit in one row.
+    static let rowTitle = Font.footnote.weight(.medium).leading(.tight)
 }
 
 private struct ProgressBar: View {
@@ -289,25 +295,41 @@ private struct CircularView: View {
     }
 }
 
+/// The next task, as much of its name as fits, on a plate that keeps it readable on a photo.
 private struct RectangularView: View {
     let state: WidgetState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 2) {
             if let message = state.message {
-                Text(message).font(.headline)
+                Text(message).font(.system(size: 15, weight: .semibold))
             } else if let task = state.content.next {
-                Text(["הבאה", HebrewText.when(task, today: state.today), task.importance == nil ? nil : "חשיבות \(task.importance(on: state.today))"].compactMap(\.self).joined(separator: ", "))
-                    .font(.headline)
-                    .lineLimit(1)
-                    .widgetAccentable()
                 Text(task.title)
-                    .font(.subheadline)
+                    .font(.system(size: 14, weight: .semibold).leading(.tight))
                     .lineLimit(2)
+                    // Without this the second line can be cut off although there is place for it.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .widgetAccentable()
+                Text(details(task))
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .opacity(0.8)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background { AccessoryWidgetBackground().clipShape(.rect(cornerRadius: 14)) }
         .widgetURL(state.content.next.flatMap { TaskLink.url($0.id) })
+    }
+
+    /// "18:30, חשיבות 5, ועוד 22"
+    private func details(_ task: TaskItem) -> String {
+        var parts: [String] = []
+        if let when = HebrewText.when(task, today: state.today) { parts.append(when) }
+        if task.importance != nil { parts.append("חשיבות \(task.importance(on: state.today))") }
+        if state.content.left > 1 { parts.append("ועוד \(state.content.left - 1)") }
+        return parts.joined(separator: ", ")
     }
 }
 

@@ -13,7 +13,7 @@ final class ListOrderTests: XCTestCase {
     }
 
     private func ids(_ data: AppData, _ order: ListOrder) -> [String] {
-        data.openTasks(inList: "x", order: order, today: today).map(\.id)
+        data.openTasks(in: .only("x"), order: order, today: today).map(\.id)
     }
 
     func testOrders() {
@@ -26,6 +26,11 @@ final class ListOrderTests: XCTestCase {
         XCTAssertEqual(ids(data, .mine), ["never", "soon", "later"])
         data.tasks.append(TaskItem(id: "new", title: "new", listID: "x", schedule: .day(today)))
         XCTAssertEqual(ids(data, .mine), ["never", "soon", "later", "new"])
+    }
+
+    func testAllListsByImportance() {
+        XCTAssertEqual(data.openTasks(in: .all, order: .byImportance, today: today).map(\.id), ["later", "other", "never", "soon"])
+        XCTAssertEqual(data.openTasks(in: .only(nil), order: .byDate, today: today).map(\.id), ["other"])
     }
 
     func testSearch() {

@@ -25,7 +25,12 @@ struct ListsScreen: View {
             .scrollDismissesKeyboard(.immediately)
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: String?.self) { ListScreen(id: $0) }
+            .navigationDestination(for: AppModel.ListFilter.self) { lists in
+                switch lists {
+                case .all: AllTasksScreen()
+                case .only(let id): ListScreen(id: id)
+                }
+            }
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
         #if DEBUG
@@ -60,7 +65,15 @@ struct ListsScreen: View {
     @ViewBuilder private var lists: some View {
         if !model.visibleLists.isEmpty {
             Section {
-                ForEach(model.visibleLists, id: \.self) { row($0) }
+                row(.all, "הכול", count: model.openTasks.count) {
+                    Image(systemName: "tray.full.fill").font(.title3).foregroundStyle(Color.accent)
+                }
+                ForEach(model.visibleLists, id: \.self) { id in
+                    row(.only(id), model.listName(id), count: model.openTasks.count { $0.listID == id }) {
+                        Circle().fill(model.data.color(ofList: id))
+                        Circle().fill(Color.card).frame(width: 12, height: 12)
+                    }
+                }
             }
         }
         Section {
@@ -102,20 +115,19 @@ struct ListsScreen: View {
         return count == 1 ? "משימה פתוחה אחת" : "\(count) משימות פתוחות"
     }
 
-    private func row(_ id: String?) -> some View {
-        Button { model.listPath.append(id) } label: {
+    private func row<Icon: View>(
+        _ lists: AppModel.ListFilter, _ name: String, count: Int, @ViewBuilder icon: () -> Icon
+    ) -> some View {
+        let symbol = ZStack { icon() }
+        return Button { model.listPath.append(lists) } label: {
             HStack(spacing: 14) {
-                ZStack {
-                    Circle().fill(model.data.color(ofList: id))
-                    Circle().fill(Color.card).frame(width: 12, height: 12)
-                }
-                .frame(width: 34, height: 34)
-                Text(model.listName(id))
+                symbol.frame(width: 34, height: 34).accessibilityHidden(true)
+                Text(name)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Color.mainText)
                     .multilineTextAlignment(.leading)
                 Spacer()
-                Text("\(model.openTasks.count { $0.listID == id })")
+                Text("\(count)")
                     .foregroundStyle(Color.secondText)
                 Image(systemName: "chevron.forward")
                     .font(.body.weight(.semibold))
@@ -134,6 +146,23 @@ struct ListsScreen: View {
     }
 }
 
+/// The open tasks of all lists, the most important first.
+private struct AllTasksScreen: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(model.openByImportance) { TaskRow(task: $0, trailing: HebrewText.when($0, today: model.today)) }
+            }
+        }
+        .taskList()
+        .overlay { if model.openByImportance.isEmpty { Text("אין משימות פתוחות.").foregroundStyle(Color.secondText) } }
+        .navigationTitle("הכול")
+        .navigationBarTitleDisplayMode(.large)
+    }
+}
+
 /// All tasks of one list.
 struct ListScreen: View {
     /// nil is the general list.
@@ -142,6 +171,7 @@ struct ListScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editor: ListEditor.Target?
     @State private var asksToDelete = false
+    @State private var arranges = false
     @AppStorage("listOrder") private var order = ListOrder.byDate
 
     var body: some View {
@@ -151,9 +181,6 @@ struct ListScreen: View {
             if !open.isEmpty {
                 Section {
                     ForEach(open) { TaskRow(task: $0, trailing: HebrewText.when($0, today: model.today)) }
-                        .onMove(perform: order == .mine ? { move(open, $0, $1) } : nil)
-                } footer: {
-                    if order == .mine, open.count > 1 { Text("כדי לשנות את הסדר, לוחצים לחיצה ארוכה על משימה וגוררים.") }
                 }
             }
             if !done.isEmpty {
@@ -174,6 +201,9 @@ struct ListScreen: View {
         .navigationTitle(model.listName(id))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
+            if order == .mine {
+                Button("שינוי הסדר", systemImage: "arrow.up.arrow.down") { arranges = true }
+            }
             Menu("אפשרויות", systemImage: "ellipsis") {
                 Picker("סדר", selection: $order.animation(.snappy)) {
                     Text("לפי תאריך").tag(ListOrder.byDate)
@@ -194,12 +224,51 @@ struct ListScreen: View {
             Text("המשימות שבה יעברו לרשימה כללי.")
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
+        .sheet(isPresented: $arranges) { ArrangeSheet(tasks: open) }
+        // Choosing it is a wish to sort, so the handles come at once.
+        .onChange(of: order) { if order == .mine { arranges = true } }
+        #if DEBUG
+        .onAppear { if Demo.arranges { arranges = true } }
+        #endif
     }
+}
 
-    private func move(_ tasks: [TaskItem], _ from: IndexSet, _ to: Int) {
-        var ids = tasks.map(\.id)
-        ids.move(fromOffsets: from, toOffset: to)
-        model.update { $0.arrange(ids) }
+/// Sorts a list by hand. The rows are light and have handles, so a drag starts at once, and everything is saved together.
+private struct ArrangeSheet: View {
+    @State var tasks: [TaskItem]
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(tasks) { task in
+                        HStack(spacing: 10) {
+                            Text(task.title).font(.body.weight(.medium)).lineLimit(2)
+                            Spacer(minLength: 0)
+                            ImportanceBadge(task, today: model.today)
+                        }
+                        .frame(minHeight: 40)
+                    }
+                    .onMove { tasks.move(fromOffsets: $0, toOffset: $1) }
+                } footer: {
+                    Text("גוררים מהידית שבקצה השורה.")
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("הסדר שלי")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("ביטול") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("שמירה") {
+                        if model.update({ $0.arrange(tasks.map(\.id)) }) { dismiss() }
+                    }
+                }
+            }
+        }
+        .presentationDetents([.large])
     }
 }
 

@@ -11,7 +11,7 @@ struct WidgetContent {
 
     enum Order: Sendable { case byImportance, byDate, byList }
 
-    enum Lists: Equatable, Sendable {
+    enum Lists: Hashable, Sendable {
         case all
         /// nil is the general list.
         case only(String?)

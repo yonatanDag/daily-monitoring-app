@@ -10,6 +10,8 @@ enum Demo {
     static var searchText: String { screen == "search" ? "ספר" : "" }
     static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00 חשיבות 4" : "" }
 
+    static var arranges: Bool { screen == "arrange" }
+
     static func model() -> AppModel? {
         guard let screen else { return nil }
         let folder = FileManager.default.temporaryDirectory.appending(path: "demo")
@@ -32,7 +34,8 @@ enum Demo {
         case "lists", "search": model.tab = .lists
         case "settings": model.sheet = .settings
         case "guide": model.sheet = .guide
-        case "list": (model.tab, model.listPath) = (.lists, ["home"])
+        case "list", "arrange": (model.tab, model.listPath) = (.lists, [.only("home")])
+        case "all": (model.tab, model.listPath) = (.lists, [.all])
         case "day": model.selectedDay = today - 2
         case "add": model.sheet = .add
         case "choose": model.sheet = .widget
