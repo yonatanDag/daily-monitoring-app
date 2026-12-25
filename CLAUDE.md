@@ -11,7 +11,7 @@ Answer the person in the language they write in. The app's own text is Hebrew.
 - Todoist sync was planned as milestone 4 and dropped. Instead: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
 - One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.
 
-**The private repository.** The pictures of the design and the personal details are not here. They are in the private repository `private-daily-monitoring-app`: `design/screens/` (the target for looks), `reference/` and `memory/` (what earlier sessions learned; read `memory/MEMORY.md` first). On the person's computer `design/` and `reference/` are also inside this folder. If it is not reachable, say so and do not guess what is in it.
+**The private repository.** The pictures of the design and the personal details are not here. They are in the private repository `private-daily-monitoring-app`: `design/screens/` (the target for looks), `reference/` and `memory/` (what earlier sessions learned; read `memory/MEMORY.md` first). On the person's computer `design/` and `reference/` are also inside this folder. A cloud session can attach it by itself when the person chose only this repository. If it is not reachable, say so and do not guess what is in it.
 
 If a picture and this file disagree, the picture wins for looks and this file wins for behavior.
 
