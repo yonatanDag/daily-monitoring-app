@@ -56,12 +56,20 @@ struct BackupSection: View {
     @Environment(AppModel.self) private var model
     @AppStorage("lastBackup") private var lastBackup = ""
     @State private var opens = false
+    @State private var picksFolder = false
+    @State private var isAutomatic = AutoBackup.isOn
     @State private var restores = false
     @State private var backup: AppData?
     @State private var problem: String?
 
     var body: some View {
         Section {
+            Toggle("גיבוי אוטומטי", isOn: automatic)
+                .tint(Color.accent)
+                .fileImporter(isPresented: $picksFolder, allowedContentTypes: [.folder], onCompletion: useFolder)
+            if isAutomatic {
+                LabeledContent("תיקייה", value: AutoBackup.folderName ?? "לא נמצאה")
+            }
             SaveBackupButton(title: "שמירת גיבוי") { problem = $0 }
             Button("שחזור מגיבוי") { opens = true }
                 .fileImporter(isPresented: $opens, allowedContentTypes: [.json], onCompletion: read)
@@ -72,9 +80,33 @@ struct BackupSection: View {
                 } message: { backup in
                     Text("בגיבוי יש \(backup.tasks.count) משימות ו-\(backup.lists.count) רשימות. הן יבואו במקום מה שיש עכשיו באפליקציה.")
                 }
-            if let problem { Text(problem).font(.footnote).foregroundStyle(Color.delete) }
+            if let problem = problem ?? model.backupProblem.map({ "הגיבוי האוטומטי לא נשמר. \($0)" }) {
+                Text(problem).font(.footnote).foregroundStyle(Color.delete)
+            }
         } header: { SectionTitle(text: "גיבוי") } footer: {
-            Text("\(last) המשימות נשמרות רק בטלפון, ומחיקת האפליקציה מוחקת גם אותן. כדאי לשמור את הקובץ ב-iCloud Drive.")
+            Text("\(last) המשימות נשמרות רק בטלפון, ומחיקת האפליקציה מוחקת גם אותן. גיבוי אוטומטי נשמר לבד בכל יום שבו משתמשים באפליקציה, בתיקייה שבוחרים פעם אחת. כדאי לבחור תיקייה ב-iCloud Drive.")
+        }
+    }
+
+    /// Turning it on asks for the folder first.
+    private var automatic: Binding<Bool> {
+        Binding { isAutomatic } set: { isOn in
+            if isOn {
+                picksFolder = true
+            } else {
+                AutoBackup.turnOff()
+                isAutomatic = false
+            }
+        }
+    }
+
+    private func useFolder(_ result: Result<URL, Error>) {
+        do {
+            try AutoBackup.choose(result.get())
+            (isAutomatic, problem) = (true, nil)
+            model.backUp(isNewFolder: true)
+        } catch {
+            problem = "לא ניתן להשתמש בתיקייה הזאת. \(error.localizedDescription)"
         }
     }
 

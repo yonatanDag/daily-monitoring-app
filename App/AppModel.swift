@@ -32,6 +32,8 @@ final class AppModel {
     private(set) var problem: String?
     /// True when notifications are turned off for this app in the settings of the iPhone.
     private(set) var remindersBlocked = false
+    /// Why the last backup that the app made by itself did not work.
+    private(set) var backupProblem: String?
 
     var tab = Tab.week
     var week: Day
@@ -45,6 +47,9 @@ final class AppModel {
     private let store: TaskStore
     private let clock: () -> Date
     @ObservationIgnored private var reminderWork: Task<Void, Never>?
+    @ObservationIgnored private var backupWork: Task<Void, Never>?
+    @ObservationIgnored private var backedUp: AppData?
+    @ObservationIgnored private var backupTime = UIBackgroundTaskIdentifier.invalid
     @ObservationIgnored private var lockScreenWork: Task<Void, Never>?
 
     init(store: TaskStore, clock: @escaping () -> Date = { .now }) {
@@ -60,6 +65,34 @@ final class AppModel {
         if let demo = Demo.model() { return demo }
         #endif
         return AppModel(store: .current())
+    }
+
+    /// Saves a backup by itself when something changed, on a new day, or in a folder that was just chosen.
+    func backUp(isNewFolder: Bool = false) {
+        guard AutoBackup.isOn, problem == nil, !data.tasks.isEmpty, backupWork == nil else { return }
+        let settings = UserDefaults.standard
+        guard isNewFolder || data != backedUp || settings.string(forKey: "lastBackup") != today.iso else { return }
+        // Leaving the app must not cut it off.
+        backupTime = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackupTime() }
+        backupWork = Task { [data, today] in
+            // iCloud Drive can be slow, so not on the main thread.
+            let error = await Task.detached { () -> String? in
+                do { try AutoBackup.save(data, on: today); return nil } catch { return error.localizedDescription }
+            }.value
+            self.backupProblem = error
+            if error == nil {
+                self.backedUp = data
+                settings.set(today.iso, forKey: "lastBackup")
+            }
+            self.backupWork = nil
+            self.endBackupTime()
+        }
+    }
+
+    private func endBackupTime() {
+        guard backupTime != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backupTime)
+        backupTime = .invalid
     }
 
     var isShared: Bool { store.isShared }
