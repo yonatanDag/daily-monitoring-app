@@ -8,7 +8,7 @@ Answer the person in the language they write in. The app's own text is Hebrew.
 
 - Milestones 0 to 3 are built. The person tested builds 9, 12, 13, 15 to 17 and 23 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, the message for an agent, and renewing with a shortcut all work. Their real tasks are in the app since build 12, so never risk the saved data.
 - Installing: free Apple account and AltStore Classic. The app must be renewed every 7 days, with the person's computer on and on the same Wi-Fi.
-- Todoist sync was planned as milestone 4 and dropped. Instead: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
+- Todoist sync was planned as milestone 4 and dropped. It came back in December 2026 because the person's agent works with Todoist: build 26 has stage A, a copy one way (see "Todoist"). Stage B, changes back into the app, needs the person's approval first. Without Todoist: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
 - One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.
 
 **The private repository.** The pictures of the design and the personal details are not here. They are in the private repository `private-daily-monitoring-app`: `design/screens/` (the target for looks), `reference/` and `memory/` (what earlier sessions learned; read `memory/MEMORY.md` first). On the person's computer `design/` and `reference/` are also inside this folder. A cloud session can attach it by itself when the person chose only this repository. If it is not reachable, say so and do not guess what is in it.
@@ -89,6 +89,12 @@ Swipe a row to tick it, or to move it to tomorrow.
 **Search.** In "רשימות", by name, notes, steps and list.
 
 **Export.** "רשימות", "ייצוא כל המשימות": all open tasks as a clear text (`TasksText`), by list and numbered, with every detail a task has. It is shown first, and can be copied or shared, to paste into a chat. It has no instructions for the reader, unlike the message for an agent.
+
+**Todoist.** Settings, "העתקה ל-Todoist". Off until the person pastes the key of their account. It copies the open tasks one way, into a project of its own ("המשימות מהאייפון"), and never changes a task on the phone.
+- `Shared/TodoistCopy.swift` decides what to send and is tested. `App/TodoistSync.swift` sends it: at opening, a few seconds after a change, and when leaving.
+- What was sent is kept in `todoist-copy.json`, apart from the tasks and the backups. Only the difference is sent, so what others write in Todoist stays. When an answer was lost, Todoist is read first and copies are found by name, so nothing is copied twice.
+- The key opens the whole Todoist account. It is only in the Keychain: never in a file, a backup, a log or the repository.
+- A list is a section, a step is a subtask, a week is its Saturday with the label `במהלך_השבוע`. Importance is a label (`חשיבות_4`) and a priority. A repeat is only a label, and the date is the next one.
 
 **Message for an agent.** A task, or all open tasks of a list (three dots), can be copied as a message. It gives the date, asks the agent to do the work and not only explain, asks the agent to get approval before sending, paying, booking or deleting, and to return what is left in the form that "הוספת כמה משימות" reads.
 

@@ -444,6 +444,13 @@ struct SettingsScreen: View {
                 } header: { SectionTitle(text: "משימות") } footer: {
                     Text("הדבקה של רשימה מוכנה, משימה בכל שורה.")
                 }
+                Section {
+                    Button { model.sheet = .todoist } label: {
+                        LabeledContent("העתקה ל-Todoist", value: !model.todoist.isOn ? "כבוי" : model.todoist.problem == nil ? "פועל" : "יש בעיה")
+                    }
+                } footer: {
+                    Text("כדי שסוכן יוכל לקרוא את המשימות.")
+                }
                 BackupSection { model.select(.week) }
                 LabeledContent("גרסה", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
             }

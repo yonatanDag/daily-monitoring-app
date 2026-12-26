@@ -36,6 +36,7 @@ struct RootView: View {
             case .widget: WidgetTasksScreen()
             case .guide: NavigationStack { GuideScreen() }
             case .export: NavigationStack { ExportScreen() }
+            case .todoist: NavigationStack { TodoistScreen() }
             case .paste: NavigationStack { PasteTasksScreen(isPushed: false) { model.sheet = nil } }
             }
         }
@@ -43,7 +44,10 @@ struct RootView: View {
         .onOpenURL { model.open($0) }
         .task(id: scenePhase) {
             guard scenePhase == .active else {
-                if scenePhase == .background { model.backUp() }
+                if scenePhase == .background {
+                    model.backUp()
+                    model.todoist.start()
+                }
                 return
             }
             applyLook()
@@ -53,6 +57,7 @@ struct RootView: View {
             guard !Task.isCancelled else { return }
             model.reload()
             model.backUp()
+            model.todoist.start()
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             model.reload()

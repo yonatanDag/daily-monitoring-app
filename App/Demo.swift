@@ -30,12 +30,13 @@ enum Demo {
         settings.set(screen == "bylist" ? (today - 8).iso : today.iso, forKey: "lastBackup")
 
         let noon = today.date()
-        let model = AppModel(store: store, clock: { noon })
+        let model = AppModel(store: store, isDemo: true, clock: { noon })
         switch screen {
         case "lists", "search": model.tab = .lists
         case "settings": (model.tab, model.signedUntil) = (.settings, today + 3)
         case "paste": model.sheet = .paste
         case "export": model.sheet = .export
+        case "todoist": model.sheet = .todoist
         case "guide": model.sheet = .guide
         case "list", "arrange": (model.tab, model.listPath) = (.lists, [.only("home")])
         case "all": (model.tab, model.listPath) = (.lists, [.all])

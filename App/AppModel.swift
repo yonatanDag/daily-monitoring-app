@@ -14,6 +14,7 @@ final class AppModel {
         case guide
         case paste
         case export
+        case todoist
 
         var id: Self { self }
     }
@@ -49,6 +50,7 @@ final class AppModel {
     var sheet: Sheet?
     var toast: Toast?
 
+    let todoist: TodoistSync
     private let store: TaskStore
     private let clock: () -> Date
     @ObservationIgnored private var reminderWork: Task<Void, Never>?
@@ -57,12 +59,17 @@ final class AppModel {
     @ObservationIgnored private var backupTime = UIBackgroundTaskIdentifier.invalid
     @ObservationIgnored private var lockScreenWork: Task<Void, Never>?
 
-    init(store: TaskStore, clock: @escaping () -> Date = { .now }) {
+    init(store: TaskStore, isDemo: Bool = false, clock: @escaping () -> Date = { .now }) {
         self.store = store
+        todoist = TodoistSync(isDemo: isDemo)
         self.clock = clock
         today = Day(clock())
         week = Day(clock()).weekStart
         reload()
+        todoist.newest = { [weak self] in
+            guard let self, self.problem == nil else { return nil }
+            return (self.data, self.today)
+        }
     }
 
     static func launch() -> AppModel {
@@ -186,6 +193,7 @@ final class AppModel {
             }
             WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.tasks)
             syncReminders(asks: true)
+            todoist.start(after: .seconds(4))
             return true
         } catch {
             problem = "השינוי לא נשמר. \(error.localizedDescription)"
