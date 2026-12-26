@@ -3,6 +3,7 @@ import UIKit
 
 enum WidgetKind {
     static let tasks = "tasks"
+    static let renewal = "renewal"
 }
 
 /// Links from the widget into the app. They never leave the phone.

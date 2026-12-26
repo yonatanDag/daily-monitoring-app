@@ -68,7 +68,10 @@ final class AppModel {
         #if DEBUG
         if let demo = Demo.model() { return demo }
         #endif
-        return AppModel(store: .current())
+        let model = AppModel(store: .current())
+        // This may be a new installation, with a new signature.
+        model.shareRenewal()
+        return model
     }
 
     /// Saves a backup by itself when something changed, on a new day, or in a folder that was just chosen.
@@ -317,7 +320,14 @@ final class AppModel {
     private func setRenewed(_ day: Day?) {
         renewedOn = day
         UserDefaults.standard.set(day?.iso, forKey: "renewedOn")
+        shareRenewal()
         syncReminders(asks: false)
+    }
+
+    /// For the circle on the Lock Screen.
+    private func shareRenewal() {
+        Renewal.share(end: renewalEnd)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.renewal)
     }
 
     func showRenewal() {
@@ -336,6 +346,8 @@ final class AppModel {
         } else if Renewal.isDone(url) {
             showRenewal()
             Task { await renewed() }
+        } else if Renewal.isShow(url) {
+            showRenewal()
         }
     }
 

@@ -6,6 +6,7 @@ struct TasksWidgetBundle: WidgetBundle {
     var body: some Widget {
         TasksWidget()
         LockScreenWidget()
+        RenewalWidget()
     }
 }
 
