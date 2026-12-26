@@ -350,20 +350,26 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var showsLockScreen = LockScreen.isOn
+    @State private var morning = LockScreen.morning
 
     var body: some View {
         NavigationStack {
             List {
                 NavigationLink("איך משתמשים") { GuideScreen(isPushed: true) }
                 Section {
-                    Picker("מראה", selection: look) {
+                    Picker("האפליקציה", selection: look) {
                         Text("אוטומטי").tag(AppLook?.none)
                         Text("בהיר").tag(Optional(AppLook.light))
                         Text("כהה").tag(Optional(AppLook.dark))
                     }
-                    .pickerStyle(.segmented)
+                    Picker("הווידג'טים", selection: widgetLook) {
+                        Text("אוטומטי").tag(WidgetLook?.none)
+                        Text("בהיר").tag(Optional(WidgetLook.light))
+                        Text("כחול לילה").tag(Optional(WidgetLook.night))
+                        Text("שחור").tag(Optional(WidgetLook.black))
+                    }
                 } header: { SectionTitle(text: "מראה") } footer: {
-                    Text("לאפליקציה ולווידג'טים. אוטומטי הוא לפי האייפון.")
+                    Text("אוטומטי הוא לפי האייפון.")
                 }
                 Section {
                     Toggle("משימות במסך הנעילה", isOn: $showsLockScreen)
@@ -372,13 +378,19 @@ struct SettingsScreen: View {
                             LockScreen.isOn = showsLockScreen
                             model.syncLockScreen()
                         }
+                    if showsLockScreen {
+                        Toggle("להציג לבד כל בוקר", isOn: hasMorning).tint(Color.accent)
+                        if morning != nil {
+                            DatePicker("שעת ההצגה", selection: morningDate, displayedComponents: .hourAndMinute)
+                        }
+                    }
                     if showsLockScreen, !ActivityAuthorizationInfo().areActivitiesEnabled {
                         Button("הפעילויות החיות חסומות. פתיחת הגדרות האייפון") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     }
                 } header: { SectionTitle(text: "מסך הנעילה") } footer: {
-                    Text("ארבע המשימות החשובות, לכל רוחב המסך. אחרי כמה שעות האייפון מסיר אותן, ופתיחת האפליקציה מחזירה אותן.")
+                    Text("ארבע המשימות החשובות, לכל רוחב המסך. אחרי כ-8 שעות האייפון עוצר אותן, ופתיחת האפליקציה מחזירה אותן. ההצגה בבוקר מגיעה עם צליל, ונקבעת מחדש בכל פתיחה של האפליקציה.")
                 }
                 Section {
                     NavigationLink {
@@ -420,6 +432,24 @@ struct SettingsScreen: View {
 
     private var look: Binding<AppLook?> {
         Binding { model.data.look } set: { new in model.update { $0.look = new } }
+    }
+
+    private var widgetLook: Binding<WidgetLook?> {
+        Binding { model.data.widgetLook } set: { new in model.update { $0.widgetLook = new } }
+    }
+
+    private var hasMorning: Binding<Bool> {
+        Binding { morning != nil } set: { setMorning($0 ? ClockTime(hour: 7, minute: 0) : nil) }
+    }
+
+    private var morningDate: Binding<Date> {
+        Binding { morning?.date ?? .now } set: { setMorning(ClockTime($0)) }
+    }
+
+    private func setMorning(_ time: ClockTime?) {
+        morning = time
+        LockScreen.morning = time
+        model.syncLockScreen()
     }
 
     private var reminders: Binding<Bool> {

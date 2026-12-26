@@ -96,6 +96,11 @@ enum AppLook: String, Codable, Sendable {
     case light, dark
 }
 
+/// The look of the Home Screen widgets, apart from the app. Without a choice it follows the iPhone, and is `night` when that is dark.
+enum WidgetLook: String, Codable, Sendable {
+    case light, night, black
+}
+
 struct TaskList: Codable, Hashable, Identifiable, Sendable {
     var id = UUID().uuidString
     var name: String
@@ -115,8 +120,9 @@ struct AppData: Codable, Equatable, Sendable {
     var remindersOff: Bool?
     /// When a task with a day and no time notifies. nil means that it does not.
     var regularTime: ClockTime?
-    /// Also for the widgets. nil means as the iPhone.
+    /// nil means as the iPhone.
     var look: AppLook?
+    var widgetLook: WidgetLook?
 
     func task(_ id: String) -> TaskItem? {
         tasks.first { $0.id == id }

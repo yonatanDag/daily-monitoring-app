@@ -15,7 +15,7 @@ struct TasksWidget: Widget {
             EntryView(entry: entry)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he_IL"))
-                .containerBackground(for: .widget) { Color.card.look(entry.state.data.look) }
+                .containerBackground(for: .widget) { WidgetBackground(look: entry.state.data.widgetLook) }
         }
         .configurationDisplayName("המשימות שלי")
         .description("סימון משימות בלי לפתוח את האפליקציה")
@@ -32,7 +32,7 @@ private struct EntryView: View {
 
     var body: some View {
         // On the Lock Screen and a tinted Home Screen iOS chooses the colors.
-        TaskWidgetView(state: entry.state, family: family).look(mode == .fullColor ? entry.state.data.look : nil)
+        TaskWidgetView(state: entry.state, family: family).look(mode == .fullColor ? entry.state.data.widgetLook : nil)
     }
 }
 

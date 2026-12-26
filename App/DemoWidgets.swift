@@ -41,7 +41,7 @@ struct DemoWidgets: View {
         TaskWidgetView(state: state, family: family)
             .padding(16)
             .frame(width: width, height: height)
-            .background(Color.card, in: .rect(cornerRadius: 26))
+            .background { WidgetBackground(look: nil).clipShape(.rect(cornerRadius: 26)) }
     }
 }
 #endif

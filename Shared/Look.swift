@@ -57,11 +57,33 @@ extension Color {
 
 extension View {
     /// Draws in the chosen look, or as the iPhone when there is none.
-    @ViewBuilder func look(_ look: AppLook?) -> some View {
-        switch look {
-        case nil: self
-        case .light: environment(\.colorScheme, .light)
-        case .dark: environment(\.colorScheme, .dark)
+    @ViewBuilder func look(_ look: WidgetLook?) -> some View {
+        if let look { environment(\.colorScheme, look == .light ? .light : .dark) } else { self }
+    }
+}
+
+/// White, deep blue or black.
+struct WidgetBackground: View {
+    let look: WidgetLook?
+
+    var body: some View {
+        Surface(isBlack: look == .black).look(look)
+    }
+
+    private struct Surface: View {
+        let isBlack: Bool
+        @Environment(\.colorScheme) private var scheme
+
+        var body: some View {
+            if scheme == .light {
+                Color.card
+            } else if isBlack {
+                Color.black
+            } else {
+                LinearGradient(
+                    colors: [Color(light: 0x1B2D57, dark: 0x1B2D57), Color(light: 0x0A1226, dark: 0x0A1226)],
+                    startPoint: .top, endPoint: .bottom)
+            }
         }
     }
 }

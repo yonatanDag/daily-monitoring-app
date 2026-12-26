@@ -38,6 +38,7 @@ struct LockScreenAttributes: ActivityAttributes {
 
 enum LockScreen {
     private static let key = "lockScreen"
+    private static let morningKey = "lockScreenMorning"
 
     /// Saved in the app only. The widget's process does not know it.
     static var isOn: Bool {
@@ -45,16 +46,28 @@ enum LockScreen {
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 
-    /// Call only in the app's process.
-    /// - Parameter canStart: iOS lets an app start an activity only while it is open, or from an intent.
-    /// - Returns: false when there is something to show and it could not be shown.
-    @discardableResult
-    static func sync(_ data: AppData, today: Day, canStart: Bool) async -> Bool {
-        let activities = Activity<LockScreenAttributes>.activities
+    /// When iOS shows the tasks by itself, or nil.
+    static var morning: ClockTime? {
+        get {
+            guard let minutes = UserDefaults.standard.object(forKey: morningKey) as? Int else { return nil }
+            return ClockTime(hour: minutes / 60, minute: minutes % 60)
+        }
+        set { UserDefaults.standard.set(newValue?.minutes, forKey: morningKey) }
+    }
+
+    /// Shows the tasks now, and plans the next morning. Call only in the app's process.
+    /// - Parameter canStart: iOS lets an app start or plan an activity only while it is open.
+    static func sync(_ data: AppData, today: Day, canStart: Bool) async {
+        let all = Activity<LockScreenAttributes>.activities
+        await syncMorning(data, planned: all.filter { $0.activityState == .pending }, canStart: canStart)
+
+        // Newest first. The one of the morning may have started beside one of the night.
+        let activities = all.filter { $0.activityState != .pending }
+            .sorted { $0.attributes.startedAt > $1.attributes.startedAt }
         let state = LockScreenAttributes.ContentState(data: data, today: today)
         guard isOn, !state.rows.isEmpty else {
-            for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
-            return true
+            await end(activities)
+            return
         }
         let content = ActivityContent(state: state, staleDate: nil)
         let current = activities.first { $0.activityState == .active || $0.activityState == .stale }
@@ -66,8 +79,41 @@ enum LockScreen {
         } else {
             await current?.update(content)
         }
-        for activity in activities where activity.id != kept { await activity.end(nil, dismissalPolicy: .immediate) }
-        return kept != nil
+        await end(activities.filter { $0.id != kept })
+    }
+
+    private static func syncMorning(_ data: AppData, planned: [Activity<LockScreenAttributes>], canStart: Bool) async {
+        guard isOn, let morning, let start = next(morning) else {
+            await end(planned)
+            return
+        }
+        // What will be true on that day.
+        let state = LockScreenAttributes.ContentState(data: data, today: Day(start))
+        guard !state.rows.isEmpty else {
+            await end(planned)
+            return
+        }
+        if planned.count == 1, planned[0].attributes.startedAt == start, planned[0].content.state == state { return }
+        let content = ActivityContent(state: state, staleDate: nil)
+        guard canStart else {
+            for activity in planned { await activity.update(content) }
+            return
+        }
+        await end(planned)
+        _ = try? Activity.request(
+            attributes: LockScreenAttributes(startedAt: start), content: content, pushType: nil, style: .standard,
+            alertConfiguration: AlertConfiguration(
+                title: "המשימות להיום", body: "המשימות החשובות מחכות במסך הנעילה", sound: .default),
+            start: start)
+    }
+
+    private static func next(_ time: ClockTime) -> Date? {
+        Calendar.gregorianHere.nextDate(
+            after: .now, matching: DateComponents(hour: time.minutes / 60, minute: time.minutes % 60, second: 0), matchingPolicy: .nextTime)
+    }
+
+    private static func end(_ activities: [Activity<LockScreenAttributes>]) async {
+        for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 }
 
