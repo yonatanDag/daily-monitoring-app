@@ -78,6 +78,20 @@ struct ListsScreen: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.card)
         }
+        if !model.openTasks.isEmpty {
+            Section {
+                Button { model.sheet = .export } label: {
+                    Label("ייצוא כל המשימות", systemImage: "square.and.arrow.up")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accent)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.card)
+            } footer: {
+                Text("טקסט עם כל הפרטים, להדבקה בצ'אט.")
+            }
+        }
     }
 
     @ViewBuilder private var results: some View {

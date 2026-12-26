@@ -283,6 +283,8 @@ struct LockScreenRing: View {
             Circle().inset(by: 3).trim(from: 0, to: share)
                 .stroke(.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                // Right to left turns the rotation around, and then the ring would start at the bottom.
+                .environment(\.layoutDirection, .leftToRight)
                 .widgetAccentable()
         }
     }

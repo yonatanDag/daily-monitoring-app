@@ -35,6 +35,7 @@ enum Demo {
         case "lists", "search": model.tab = .lists
         case "settings": (model.tab, model.signedUntil) = (.settings, today + 3)
         case "paste": model.sheet = .paste
+        case "export": model.sheet = .export
         case "guide": model.sheet = .guide
         case "list", "arrange": (model.tab, model.listPath) = (.lists, [.only("home")])
         case "all": (model.tab, model.listPath) = (.lists, [.all])

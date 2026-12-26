@@ -88,6 +88,8 @@ Swipe a row to tick it, or to move it to tomorrow.
 
 **Search.** In "רשימות", by name, notes, steps and list.
 
+**Export.** "רשימות", "ייצוא כל המשימות": all open tasks as a clear text (`TasksText`), by list and numbered, with every detail a task has. It is shown first, and can be copied or shared, to paste into a chat. It has no instructions for the reader, unlike the message for an agent.
+
 **Message for an agent.** A task, or all open tasks of a list (three dots), can be copied as a message. It gives the date, asks the agent to do the work and not only explain, asks the agent to get approval before sending, paying, booking or deleting, and to return what is left in the form that "הוספת כמה משימות" reads.
 
 ## Look

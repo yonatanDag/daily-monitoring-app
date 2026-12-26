@@ -77,11 +77,11 @@ enum AgentMessage {
         return text
     }
 
-    private static func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    static func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private static func date(_ day: Day) -> String { "יום \(HebrewText.weekday(day)), \(HebrewText.dayAndMonth(day))" }
+    static func date(_ day: Day) -> String { "יום \(HebrewText.weekday(day)), \(HebrewText.dayAndMonth(day))" }
 
-    private static func when(_ task: TaskItem, today: Day) -> String? {
+    static func when(_ task: TaskItem, today: Day) -> String? {
         switch task.schedule {
         case .unplanned: nil
         case .week(let start): "במהלך השבוע של \(HebrewText.weekRange(max(start, today.weekStart)))"

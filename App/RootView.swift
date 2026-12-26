@@ -35,6 +35,7 @@ struct RootView: View {
             case .plan: PlanWeekSheet()
             case .widget: WidgetTasksScreen()
             case .guide: NavigationStack { GuideScreen() }
+            case .export: NavigationStack { ExportScreen() }
             case .paste: NavigationStack { PasteTasksScreen(isPushed: false) { model.sheet = nil } }
             }
         }

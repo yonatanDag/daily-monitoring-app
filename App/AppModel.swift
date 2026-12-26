@@ -13,6 +13,7 @@ final class AppModel {
         case widget
         case guide
         case paste
+        case export
 
         var id: Self { self }
     }

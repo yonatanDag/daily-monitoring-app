@@ -277,6 +277,8 @@ private struct DayStrip: View {
                     Circle().inset(by: 1.75).trim(from: 0, to: day.share)
                         .stroke(Color.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
+                        // Right to left turns the rotation around, and then the ring would start at the bottom.
+                        .environment(\.layoutDirection, .leftToRight)
                     Text("\(day.day.parts.day)")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(isToday ? Color.onAccent : Color.mainText)
