@@ -18,7 +18,8 @@ struct RootView: View {
         .safeAreaBar(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
                 if let toast = model.toast { ToastView(toast: toast) }
-                BottomBar()
+                // Three tabs and the + have no place for the largest letters.
+                BottomBar().dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 4)

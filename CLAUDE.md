@@ -6,7 +6,7 @@ Answer the person in the language they write in. The app's own text is Hebrew.
 
 ## Where things stand
 
-- Milestones 0 to 3 are built. The person tested builds 9, 12 and 13 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, and the message for an agent all work. Their real tasks are in the app since build 12, so never risk the saved data.
+- Milestones 0 to 3 are built. The person tested builds 9, 12, 13 and 15 to 17 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, and the message for an agent all work. Their real tasks are in the app since build 12, so never risk the saved data.
 - Installing: free Apple account and AltStore Classic. The app must be renewed every 7 days, with the person's computer on and on the same Wi-Fi.
 - Todoist sync was planned as milestone 4 and dropped. Instead: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
 - One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.

@@ -179,6 +179,8 @@ private struct Rows: View {
                 .foregroundStyle(Color.mainText)
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
+                // A link centers its lines.
+                .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             When(task: task, today: state.today).lineLimit(1).layoutPriority(1)
             ImportanceBadge(task, today: state.today).layoutPriority(1)
