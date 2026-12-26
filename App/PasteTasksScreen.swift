@@ -2,9 +2,12 @@ import SwiftUI
 
 /// Turns a copied text into tasks, and shows them before they are added.
 struct PasteTasksScreen: View {
-    /// Closes the settings too, so the new tasks can be seen.
+    /// Inside the settings there is a back button already.
+    var isPushed = true
+    /// Leaves for a place where the new tasks can be seen.
     let onDone: () -> Void
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var listID: String?
     @State private var importance: Int?
@@ -47,10 +50,15 @@ struct PasteTasksScreen: View {
         .navigationTitle("הוספת כמה משימות")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("הוספה") {
-                if model.add(pasted, to: listID, importance: importance) { onDone() }
+            if !isPushed {
+                ToolbarItem(placement: .cancellationAction) { Button("ביטול") { dismiss() } }
             }
-            .disabled(lines.isEmpty || importance == nil && needsImportance(lines))
+            ToolbarItem(placement: .confirmationAction) {
+                Button("הוספה") {
+                    if model.add(pasted, to: listID, importance: importance) { onDone() }
+                }
+                .disabled(lines.isEmpty || importance == nil && needsImportance(lines))
+            }
         }
     }
 

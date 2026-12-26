@@ -4,15 +4,15 @@ import WidgetKit
 /// What the screens show, and the only way for them to change it.
 @MainActor @Observable
 final class AppModel {
-    enum Tab { case week, lists }
+    enum Tab { case week, lists, settings }
 
     enum Sheet: Identifiable, Hashable {
         case add
         case task(String)
         case plan
         case widget
-        case settings
         case guide
+        case paste
 
         var id: Self { self }
     }
@@ -92,6 +92,8 @@ final class AppModel {
         data.tasks
             .filter { $0.listID == id && $0.isDone && !justDone.contains($0.id) }
             .sorted { ($0.doneOn ?? today, $0.createdAt) > ($1.doneOn ?? today, $1.createdAt) }
+            // The search finds the older ones.
+            .prefix(50).map(\.self)
     }
 
     /// This week's tasks first, then all the others.
@@ -118,7 +120,9 @@ final class AppModel {
             today = newToday
         }
         do {
-            data = try store.load()
+            // Most openings change nothing, and then nothing has to be drawn again.
+            let saved = try store.load()
+            if saved != data { data = saved }
             problem = nil
             syncReminders(asks: false)
         } catch {
@@ -273,6 +277,19 @@ final class AppModel {
         if data.task(id) != nil { sheet = .task(id) }
     }
 
+    /// An answer to a reminder without opening the app. Returns after everything is saved and planned.
+    func answer(_ answer: Reminders.Answer, to reminderID: String) async {
+        reload()
+        guard let id = Reminders.taskID(reminderID), !Reminders.isOver(reminderID, data) else { return }
+        switch answer {
+        case .done: update { [today] in $0.finish(id, today: today) }
+        case .tomorrow: update { [today] in $0.moveToTomorrow(id, today: today) }
+        case .later: await Reminders.repeatLater(reminderID, data)
+        }
+        await reminderWork?.value
+        await lockScreenWork?.value
+    }
+
     func select(_ newTab: Tab) {
         if tab == newTab {
             // A second tap returns to the start of the tab.
@@ -291,7 +308,7 @@ final class AppModel {
 
     /// Where a new task goes when the text says nothing about it.
     var newTaskSchedule: Schedule {
-        guard tab == .week else { return .unplanned }
+        guard tab != .lists else { return .unplanned }
         if let selectedDay, selectedDay >= today { return .day(selectedDay) }
         return .week(max(week, today.weekStart))
     }

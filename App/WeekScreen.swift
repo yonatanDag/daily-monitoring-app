@@ -35,7 +35,6 @@ struct WeekScreen: View {
             .pickerStyle(.segmented)
             .controlSize(.large)
             .frame(width: 108)
-            SettingsButton()
         }
     }
 

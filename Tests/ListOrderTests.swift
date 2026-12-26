@@ -62,4 +62,22 @@ final class ListOrderTests: XCTestCase {
         XCTAssertFalse(isDue("", snoozed: today.iso))
         XCTAssertTrue(isDue("", snoozed: (today - 1).iso))
     }
+
+    /// Some years of use. Each of these happens at every opening or tap.
+    func testStaysFastWithThousandsOfTasks() throws {
+        let tasks = (0..<3000).map { index in
+            TaskItem(id: "\(index)", title: "משימה \(index)", listID: index % 2 == 0 ? "x" : nil, schedule: .day(today - index / 5),
+                     isDone: index >= 200, doneOn: index >= 200 ? today - index / 5 : nil, importance: index % 5 + 1)
+        }
+        let data = AppData(tasks: tasks, lists: [TaskList(id: "x", name: "x", color: 0)])
+        let start = Date.now
+        let copy = try TaskStore.decode(try TaskStore.encode(data))
+        let read = Date.now.timeIntervalSince(start)
+        XCTAssertEqual(WeekPlan(tasks: copy.tasks, week: today, today: today).left, 200)
+        XCTAssertEqual(copy.openTasks(in: .all, order: .byImportance, today: today).count, 200)
+        XCTAssertEqual(copy.search("משימה 299").count, 13)
+        let all = Date.now.timeIntervalSince(start)
+        print("TIMES read \(read), all \(all)")
+        XCTAssertLessThan(all, 3)
+    }
 }

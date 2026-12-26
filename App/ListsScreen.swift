@@ -12,11 +12,7 @@ struct ListsScreen: View {
         NavigationStack(path: $model.listPath) {
             List {
                 PlainSection {
-                    HStack(alignment: .top) {
-                        ScreenTitle(title: "רשימות", subtitle: subtitle)
-                        SettingsButton()
-                    }
-                    .plainRow(top: 12, bottom: 10)
+                    ScreenTitle(title: "רשימות", subtitle: subtitle).plainRow(top: 12, bottom: 10)
                     searchField.plainRow()
                 }
                 if QuickText.clean(search).isEmpty { lists } else { results }
@@ -205,6 +201,11 @@ struct ListScreen: View {
                     Text("לפי חשיבות").tag(ListOrder.byImportance)
                     Text("הסדר שלי").tag(ListOrder.mine)
                 }
+                Button("הודעה לסוכן", systemImage: "paperplane") {
+                    UIPasteboard.general.string = AgentMessage.text(for: open, data: model.data, today: model.today)
+                    model.toast = AppModel.Toast(text: "ההודעה הועתקה. אפשר להדביק אצל הסוכן")
+                }
+                .disabled(open.isEmpty)
                 if let list {
                     Button("שינוי שם וצבע", systemImage: "pencil") { editor = .existing(list) }
                     Button("מחיקת הרשימה", systemImage: "trash", role: .destructive) { asksToDelete = true }
@@ -347,7 +348,6 @@ struct ListEditor: View {
 
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var showsLockScreen = LockScreen.isOn
     @State private var morning = LockScreen.morning
@@ -417,17 +417,15 @@ struct SettingsScreen: View {
                 }
                 .tint(Color.accent)
                 Section {
-                    NavigationLink("הוספת כמה משימות") { PasteTasksScreen { dismiss() } }
+                    NavigationLink("הוספת כמה משימות") { PasteTasksScreen { model.tab = .lists } }
                 } header: { SectionTitle(text: "משימות") } footer: {
                     Text("הדבקה של רשימה מוכנה, משימה בכל שורה.")
                 }
-                BackupSection { dismiss() }
+                BackupSection { model.select(.week) }
                 LabeledContent("גרסה", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
             }
             .navigationTitle("הגדרות")
-            .toolbar { Button("סיום") { dismiss() } }
         }
-        .presentationDetents([.large])
     }
 
     private var look: Binding<AppLook?> {

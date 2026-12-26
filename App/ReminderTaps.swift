@@ -21,6 +21,16 @@ final class ReminderTaps: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        if let answer = Reminders.Answer(rawValue: response.actionIdentifier) {
+            let id = response.notification.request.identifier
+            // iOS may stop the app as soon as the handler is called, so the work comes first. It is called on the main thread.
+            nonisolated(unsafe) let finish = completionHandler
+            Task { @MainActor in
+                await model.answer(answer, to: id)
+                finish()
+            }
+            return
+        }
         if let id = response.notification.request.content.userInfo["task"] as? String {
             Task { @MainActor in model.openTask(id) }
         }

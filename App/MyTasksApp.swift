@@ -12,6 +12,7 @@ struct MyTasksApp: App {
         reminderTaps = ReminderTaps(model: model)
         // Set before the launch ends, or a tap that started the app is lost.
         UNUserNotificationCenter.current().delegate = reminderTaps
+        Reminders.registerAnswers()
     }
 
     var body: some Scene {

@@ -93,4 +93,13 @@ final class RemindersTests: XCTestCase {
         XCTAssertNil(data.remindersOff)
         XCTAssertNil(data.regularTime)
     }
+
+    func testAReminderThatWasPutOffEndsWithItsTask() {
+        var data = AppData(tasks: [task(.day(today), evening)])
+        let id = "a|\(today.iso)|again"
+        XCTAssertEqual(Reminders.taskID(id), "a")
+        XCTAssertFalse(Reminders.isOver(id, data))
+        data.finish("a", today: today)
+        XCTAssertTrue(Reminders.isOver(id, data))
+    }
 }

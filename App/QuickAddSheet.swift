@@ -11,7 +11,7 @@ struct QuickAddSheet: View {
     @State private var choseImportance = false
     @State private var chosenImportance: Int?
     @State private var showsCalendar = false
-    @ScaledMetric(relativeTo: .body) private var height = 373.0
+    @ScaledMetric(relativeTo: .body) private var height = 417.0
     private let fallback: Schedule
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -58,6 +58,12 @@ struct QuickAddSheet: View {
             SheetCard {
                 ImportancePicker(importance: importance)
                 ListMenu(listID: $listID)
+            }
+            if text.isEmpty {
+                Button("הדבקה של כמה משימות יחד") { model.sheet = .paste }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accent)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         // As high as its content, right above the keyboard. The calendar needs the whole screen.

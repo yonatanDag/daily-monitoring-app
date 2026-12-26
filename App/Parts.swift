@@ -23,22 +23,6 @@ struct ScreenTitle: View {
     }
 }
 
-struct SettingsButton: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Button { model.sheet = .settings } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(Color.mainText)
-                .frame(width: 48, height: 48)
-                .background(Color.control, in: .circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("הגדרות")
-    }
-}
-
 struct SectionTitle: View {
     let text: String
 

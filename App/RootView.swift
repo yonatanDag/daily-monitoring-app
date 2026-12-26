@@ -11,6 +11,7 @@ struct RootView: View {
             switch model.tab {
             case .week: WeekScreen()
             case .lists: ListsScreen()
+            case .settings: SettingsScreen()
             }
         }
         // A bar and not an inset, so the list fades out behind the buttons.
@@ -32,8 +33,8 @@ struct RootView: View {
                 if let task = model.data.task(id) { TaskSheet(task: task) }
             case .plan: PlanWeekSheet()
             case .widget: WidgetTasksScreen()
-            case .settings: SettingsScreen()
             case .guide: NavigationStack { GuideScreen() }
+            case .paste: NavigationStack { PasteTasksScreen(isPushed: false) { model.sheet = nil } }
             }
         }
         .onChange(of: model.data.look, initial: true) { applyLook() }
@@ -86,6 +87,7 @@ private struct BottomBar: View {
                 HStack(spacing: 0) {
                     tab("השבוע", .week)
                     tab("רשימות", .lists)
+                    tab("הגדרות", .settings)
                 }
                 .padding(5)
                 .frame(height: min(height, 80))
@@ -115,7 +117,7 @@ private struct BottomBar: View {
                 .foregroundStyle(isSelected ? Color.mainText : Color.secondText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 16)
                 .frame(maxHeight: .infinity)
                 .background { if isSelected { Capsule().fill(Color.control) } }
                 .contentShape(.capsule)

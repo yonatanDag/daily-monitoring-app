@@ -17,6 +17,23 @@ struct Reminder: Equatable, Sendable {
 /// Decides which notifications wait on the phone, and hands them to iOS.
 /// The app and the widget both call `sync` after a change, so a task ticked in the widget does not notify.
 enum Reminders {
+    /// The buttons under a reminder.
+    enum Answer: String, CaseIterable, Sendable {
+        case done, later, tomorrow
+
+        var title: String {
+            switch self {
+            case .done: "בוצע"
+            case .later: "עוד שעה"
+            case .tomorrow: "מחר"
+            }
+        }
+    }
+
+    private static let category = "task"
+    /// The end of the name of a reminder that comes again after an hour.
+    private static let again = "again"
+
     /// iOS keeps only 64 waiting notifications of an app.
     static let limit = 60
 
@@ -55,6 +72,8 @@ enum Reminders {
         var waiting: Set<String> = []
         var outdated: [String] = []
         for request in await center.pendingNotificationRequests() {
+            // One that was put off by an hour is not in the plan, and stays as long as its task is open.
+            if request.identifier.hasSuffix("|" + again), !isOver(request.identifier, data), data.remindersOff != true { continue }
             if let stamp = wantedStamps[request.identifier], stamp == request.content.userInfo["stamp"] as? String {
                 waiting.insert(request.identifier)
             } else {
@@ -83,9 +102,36 @@ enum Reminders {
     /// True when a notification on the screen speaks of a task that is done, deleted or moved to a later day.
     static func isOver(_ id: String, _ data: AppData) -> Bool {
         let parts = id.split(separator: "|")
-        guard parts.count == 2, let day = Day(iso: String(parts[1])) else { return false }
+        guard parts.count >= 2, let day = Day(iso: String(parts[1])) else { return false }
         guard let task = data.task(String(parts[0])), !task.isDone, let planned = task.schedule.day else { return true }
         return planned > day
+    }
+
+    static func taskID(_ id: String) -> String? {
+        id.split(separator: "|").first.map(String.init)
+    }
+
+    /// Call at launch, before a reminder can be answered.
+    static func registerAnswers() {
+        let actions = Answer.allCases.map { UNNotificationAction(identifier: $0.rawValue, title: $0.title) }
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: category, actions: actions, intentIdentifiers: []),
+        ])
+    }
+
+    /// The same reminder once more in an hour. The task keeps its time.
+    static func repeatLater(_ id: String, _ data: AppData) async {
+        let parts = id.split(separator: "|")
+        guard parts.count >= 2, let task = data.task(String(parts[0])) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = task.title
+        content.body = data.list(task.listID)?.name ?? ""
+        content.sound = .default
+        content.categoryIdentifier = category
+        content.userInfo = ["task": task.id]
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+            identifier: "\(parts[0])|\(parts[1])|\(again)", content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)))
     }
 
     static func trigger(_ reminder: Reminder) -> DateComponents {
@@ -101,6 +147,7 @@ enum Reminders {
         content.title = reminder.title
         content.body = reminder.list
         content.sound = .default
+        content.categoryIdentifier = category
         content.userInfo = ["task": reminder.taskID, "stamp": reminder.stamp]
         return UNNotificationRequest(
             identifier: reminder.id, content: content,

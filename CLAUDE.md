@@ -74,9 +74,9 @@ Swipe a row to tick it, or to move it to tomorrow.
 
 **Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. Since build 15 every new task must have a choice. An older task without one counts as 3 and shows "?", and cannot be saved before one is chosen. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance. A list can be sorted by date, by importance or by hand ("הסדר שלי", a sheet with drag handles). "הכול" in "רשימות" shows the open tasks of all lists, the most important first unless another order is chosen. There is one order by hand for all lists (`listOrder`), and each list shows its own part of it. An open task without a date and with a choice of 4 or 5 shows in the current week too ("חשוב, בלי תאריך").
 
-**Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch.
+**Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch. A long press on a reminder offers "בוצע", "עוד שעה" (comes again, the task keeps its time) and "מחר".
 
-**Paste a list.** Settings, "הוספת כמה משימות". One task on each line, `name:` starts a list, and days and times are read as in quick add. "חשיבות 4" sets the importance. A line with the name of an open task updates that task and adds nothing. A preview shows before anything is added.
+**Paste a list.** Settings, "הוספת כמה משימות", or the link in the sheet of +. One task on each line, `name:` starts a list, and days and times are read as in quick add. "חשיבות 4" sets the importance. A line with the name of an open task updates that task and adds nothing. A preview shows before anything is added.
 
 **Backup.** Settings, "גיבוי". The tasks are saved only on the phone, so a file is the only copy. A restore replaces everything, asks first and can be undone.
 
@@ -86,7 +86,7 @@ A card on the week screen asks for a backup after 7 days.
 
 **Search.** In "רשימות", by name, notes, steps and list.
 
-**Message for an agent.** A task can be copied as a message. It asks the agent to get approval before sending, paying, booking or deleting, and to return what is left in the form that "הוספת כמה משימות" reads.
+**Message for an agent.** A task, or all open tasks of a list (three dots), can be copied as a message. It gives the date, asks the agent to do the work and not only explain, asks the agent to get approval before sending, paying, booking or deleting, and to return what is left in the form that "הוספת כמה משימות" reads.
 
 ## Look
 
@@ -123,7 +123,8 @@ Seven list colors, light and dark pairs:
 ## Checks
 
 - Unit tests: week edges (Saturday night to Sunday, new year, clock changes), tasks moving to the next week, repeats, reading text, pasted lists, reminders, backup.
-- Simulator screenshots in the build, light and dark, at 428 x 926, made with invented tasks. Compare them with `design/screens/`, not in the build. The person must download them, since artifacts need a GitHub login.
+- The last screenshots are on the branch `screenshots`, which every build replaces. Fetch it to look at them, and never merge it.
+- Simulator screenshots in the build, light and dark, at 428 x 926, made with invented tasks. Compare them with `design/screens/`, not in the build. 
 - Accessibility: labels on every circle, large text sizes, contrast.
 - On the phone, by the person: tick in the widget and in the app, a reminder on time, a backup and its restore, and no lost task after re-signing on day 7.
 
