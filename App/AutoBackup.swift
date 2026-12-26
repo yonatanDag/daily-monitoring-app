@@ -1,9 +1,12 @@
 import Foundation
 
 /// Saves the tasks by itself into a folder that the person chose once, such as one in iCloud Drive.
-/// There is one file for each day of the week, so a week can be looked back on and nothing piles up.
+/// There is one file for each day of use, and only the last three stay.
 enum AutoBackup {
     private static let key = "backupFolder"
+    /// The names of the files that were saved here, the oldest first. Only these are ever deleted.
+    private static let namesKey = "backupFiles"
+    private static let kept = 3
 
     static var isOn: Bool { UserDefaults.standard.data(forKey: key) != nil }
 
@@ -20,7 +23,7 @@ enum AutoBackup {
         UserDefaults.standard.removeObject(forKey: key)
     }
 
-    static func fileName(_ day: Day) -> String { "Tasks \(day.weekday + 1) \(HebrewText.weekday(day)).json" }
+    static func fileName(_ day: Day) -> String { "Auto backup \(day.iso).json" }
 
     static func save(_ data: AppData, on day: Day) throws {
         let folder = try savedFolder()
@@ -36,6 +39,22 @@ enum AutoBackup {
         }
         if let problem { throw problem }
         try result.get()
+        removeOld(after: fileName(day), in: folder)
+    }
+
+    /// Runs only after the new file was saved, so there is always a whole backup.
+    private static func removeOld(after name: String, in folder: URL) {
+        var names = UserDefaults.standard.stringArray(forKey: namesKey) ?? []
+        names.removeAll { $0 == name }
+        names.append(name)
+        for old in names.dropLast(kept) {
+            NSFileCoordinator().coordinate(
+                writingItemAt: folder.appending(path: old), options: .forDeleting, error: nil
+            ) { file in
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+        UserDefaults.standard.set(Array(names.suffix(kept)), forKey: namesKey)
     }
 
     private static func savedFolder() throws -> URL {

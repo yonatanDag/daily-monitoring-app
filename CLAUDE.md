@@ -80,7 +80,7 @@ Swipe a row to tick it, or to move it to tomorrow.
 
 **Backup.** Settings, "גיבוי". The tasks are saved only on the phone, so a file is the only copy. A restore replaces everything, asks first and can be undone.
 
-"גיבוי אוטומטי" (`AutoBackup`) saves into a folder that the person chose once, at each opening of a new day and when leaving after a change. One file for each day of the week. A card on the week screen asks for a backup after 7 days without one.
+"גיבוי אוטומטי" (`AutoBackup`) saves into a folder that the person chose once, at each opening of a new day and when leaving after a change. One file for each day of use, and only the last three stay (the person asked for three). A card on the week screen asks for a backup after 7 days without one.
 
 **Help.** "איך משתמשים" in the settings is one short page. Three tips show one after the other at the first use. The person wants help short and inside the app, not a long page.
 
