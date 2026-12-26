@@ -273,17 +273,27 @@ private struct Message: View {
 
 // MARK: Lock Screen
 
-private struct CircularView: View {
-    let state: WidgetState
+struct LockScreenRing: View {
+    let share: Double
 
     var body: some View {
         ZStack {
             AccessoryWidgetBackground().clipShape(.circle)
             Circle().inset(by: 3).stroke(.primary.opacity(0.3), lineWidth: 6)
-            Circle().inset(by: 3).trim(from: 0, to: state.content.share)
+            Circle().inset(by: 3).trim(from: 0, to: share)
                 .stroke(.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .widgetAccentable()
+        }
+    }
+}
+
+private struct CircularView: View {
+    let state: WidgetState
+
+    var body: some View {
+        ZStack {
+            LockScreenRing(share: state.content.share)
             if state.problem != nil {
                 Image(systemName: "exclamationmark")
             } else if state.content.left == 0 {

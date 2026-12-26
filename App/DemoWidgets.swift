@@ -10,14 +10,23 @@ struct DemoWidgets: View {
         let state = WidgetState(
             data: model.data, today: model.today, content: WidgetContent(data: model.data, today: model.today, order: .byImportance))
         if Demo.showsLockScreen {
-            LockScreenRows(rows: LockScreenAttributes.ContentState(data: model.data, today: model.today).rows)
-                .background(Color.black.opacity(0.65), in: .rect(cornerRadius: 24))
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.green)
+            VStack(spacing: 24) {
+                LockScreenRows(rows: LockScreenAttributes.ContentState(data: model.data, today: model.today).rows)
+                    .background(Color.black.opacity(0.65), in: .rect(cornerRadius: 24))
+                    .padding(.horizontal, 14)
+                HStack(spacing: 8) {
+                    ForEach([7, 4, 1, 0, -1], id: \.self) { renewalCircle($0) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.green)
         } else {
             widgets(state)
         }
+    }
+
+    private func renewalCircle(_ left: Int) -> some View {
+        RenewalCircle(end: model.today + left, today: model.today).frame(width: 76, height: 76)
     }
 
     private func widgets(_ state: WidgetState) -> some View {
@@ -27,7 +36,10 @@ struct DemoWidgets: View {
                 VStack(alignment: .leading) {
                     TaskWidgetView(state: state, family: .accessoryInline)
                     TaskWidgetView(state: state, family: .accessoryRectangular).frame(width: 172, height: 76)
-                    TaskWidgetView(state: state, family: .accessoryCircular).frame(width: 76, height: 76)
+                    HStack {
+                        TaskWidgetView(state: state, family: .accessoryCircular).frame(width: 76, height: 76)
+                        renewalCircle(5)
+                    }
                 }
             }
             card(state, .systemMedium, 364, 170)
