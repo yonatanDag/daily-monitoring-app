@@ -35,6 +35,10 @@ final class AppModel {
     /// Why the last backup that the app made by itself did not work.
     private(set) var backupProblem: String?
 
+    /// From the signature of the installed app. The demo sets its own.
+    var signedUntil = Renewal.installedUntil()
+    private(set) var renewedOn = UserDefaults.standard.string(forKey: "renewedOn").flatMap(Day.init(iso:))
+
     var tab = Tab.week
     var week: Day
     var selectedDay: Day?
@@ -193,6 +197,8 @@ final class AppModel {
             guard let data = self?.data else { return }
             let isAllowed = await Reminders.sync(data, asks: asks)
             self?.remindersBlocked = !isAllowed
+            guard let self else { return }
+            await Renewal.sync(end: self.renewalEnd)
         }
         syncLockScreen()
     }
@@ -293,6 +299,31 @@ final class AppModel {
         }
     }
 
+    // MARK: Renewal
+
+    var renewalEnd: Day? { Renewal.end(signedUntil: signedUntil, renewedOn: renewedOn) }
+
+    /// The person or the shortcut says that AltStore renewed the app.
+    func renewed() async {
+        reload()
+        let before = renewedOn
+        setRenewed(today)
+        if let end = renewalEnd {
+            toast = Toast(text: "החידוש נרשם, עד \(HebrewText.dayAndMonth(end))") { [weak self] in self?.setRenewed(before) }
+        }
+        await reminderWork?.value
+    }
+
+    private func setRenewed(_ day: Day?) {
+        renewedOn = day
+        UserDefaults.standard.set(day?.iso, forKey: "renewedOn")
+        syncReminders(asks: false)
+    }
+
+    func showRenewal() {
+        (sheet, tab) = (nil, .settings)
+    }
+
     // MARK: Moving around
 
     func open(_ url: URL) {
@@ -302,6 +333,9 @@ final class AppModel {
             reload()
             showWeek(today.weekStart)
             (tab, filter, sheet) = (.week, .all, .add)
+        } else if Renewal.isDone(url) {
+            showRenewal()
+            Task { await renewed() }
         }
     }
 

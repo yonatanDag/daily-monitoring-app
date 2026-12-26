@@ -72,6 +72,7 @@ enum Reminders {
         var waiting: Set<String> = []
         var outdated: [String] = []
         for request in await center.pendingNotificationRequests() {
+            if Renewal.isRenewal(request.identifier) { continue }
             // One that was put off by an hour is not in the plan, and stays as long as its task is open.
             if request.identifier.hasSuffix("|" + again), !isOver(request.identifier, data), data.remindersOff != true { continue }
             if let stamp = wantedStamps[request.identifier], stamp == request.content.userInfo["stamp"] as? String {
@@ -116,6 +117,7 @@ enum Reminders {
         let actions = Answer.allCases.map { UNNotificationAction(identifier: $0.rawValue, title: $0.title) }
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: category, actions: actions, intentIdentifiers: []),
+            Renewal.answers,
         ])
     }
 

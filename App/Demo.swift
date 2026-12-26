@@ -33,7 +33,7 @@ enum Demo {
         let model = AppModel(store: store, clock: { noon })
         switch screen {
         case "lists", "search": model.tab = .lists
-        case "settings": model.tab = .settings
+        case "settings": (model.tab, model.signedUntil) = (.settings, today + 3)
         case "paste": model.sheet = .paste
         case "guide": model.sheet = .guide
         case "list", "arrange": (model.tab, model.listPath) = (.lists, [.only("home")])

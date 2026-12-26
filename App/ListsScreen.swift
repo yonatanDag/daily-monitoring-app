@@ -356,6 +356,15 @@ struct SettingsScreen: View {
         NavigationStack {
             List {
                 NavigationLink("איך משתמשים") { GuideScreen(isPushed: true) }
+                if let end = model.renewalEnd {
+                    Section {
+                        LabeledContent("תוקף", value: Renewal.text(end: end, today: model.today))
+                        Button("חידוש עכשיו") { if let url = Renewal.run { openURL(url) } }
+                        Button("כבר חידשתי") { Task { await model.renewed() } }
+                    } header: { SectionTitle(text: "חידוש האפליקציה") } footer: {
+                        Text("בבית, כשהמחשב דלוק והטלפון באותו Wi-Fi. \"חידוש עכשיו\" מפעיל את קיצור הדרך \"\(Renewal.shortcut)\". בשלושת הימים האחרונים תגיע תזכורת ב-\(Renewal.time.text).")
+                    }
+                }
                 Section {
                     Picker("האפליקציה", selection: look) {
                         Text("אוטומטי").tag(AppLook?.none)

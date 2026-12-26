@@ -21,6 +21,15 @@ final class ReminderTaps: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        if Renewal.isRenewal(response.notification.request.identifier) {
+            let isDone = response.actionIdentifier == Renewal.doneAnswer
+            nonisolated(unsafe) let finish = completionHandler
+            Task { @MainActor in
+                if isDone { await model.renewed() } else { model.showRenewal() }
+                finish()
+            }
+            return
+        }
         if let answer = Reminders.Answer(rawValue: response.actionIdentifier) {
             let id = response.notification.request.identifier
             // iOS may stop the app as soon as the handler is called, so the work comes first. It is called on the main thread.
