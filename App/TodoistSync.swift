@@ -212,7 +212,7 @@ struct TodoistScreen: View {
 
     @ViewBuilder private var connected: some View {
         Section {
-            LabeledContent("הועתקו", value: "\(todoist.copy.openCount(model.data)) מתוך \(model.openTasks.count)")
+            LabeledContent("הועתקו", value: "\(todoist.copy.openCount(model.data)) מתוך \(model.data.tasks.count { !$0.isDone })")
             if let last = todoist.copy.lastCopy {
                 LabeledContent("עדכון אחרון", value: last.formatted(date: .abbreviated, time: .shortened))
             }

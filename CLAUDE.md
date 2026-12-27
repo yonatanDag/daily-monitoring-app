@@ -74,6 +74,15 @@ Swipe a row to tick it, or to move it to tomorrow.
 
 **Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. Since build 15 every new task must have a choice. An older task without one counts as 3 and shows "?", and cannot be saved before one is chosen. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance. A list can be sorted by date, by importance or by hand ("הסדר שלי", a sheet with drag handles). "הכול" in "רשימות" shows the open tasks of all lists, the most important first unless another order is chosen. There is one order by hand for all lists (`listOrder`), and each list shows its own part of it. An open task without a date and with a choice of 4 or 5 shows in the current week too ("חשוב, בלי תאריך").
 
+**Waiting for an answer.** `Waiting`, "מחכה לתשובה" (build 27): the person did their part and someone else has to answer. Set with the switch in a task or with a long press on a row. "ממי" and a day to check are optional.
+- Such a task leaves the days, the lists, the counts, the rings, every widget and the Lock Screen (`isAway(on:)`). It is in its own screen, which opens from a row in "השבוע" and in "רשימות". Search, export, backup and Todoist keep it. A widget with a free place says how many wait.
+- On the day to check it comes back to today with "לבדוק אם ענו", and counts again. "מחר" then moves only the check.
+- "ענו לי" makes it regular, on the day it had. "עוד לא ענו" asks for a new day to check. "פניתי שוב" starts the count again and keeps the first day. "בוצע" on a repeating task removes the mark.
+- After 7 days (can be changed) it is orange and first. A day to check counts instead of that.
+- Its own reminder is quiet until "ענו לי". One notification a day (10:00, can be changed) names everything that waits, and on a day to check it is the same notification, never two. 14 days are planned ahead, each with its own numbers, so `Reminders` gives the tasks fewer of the 64 places.
+- The new fields are optional and the version of the file stays 1. Never write the number of days to Todoist, or it is sent anew every day.
+- Build 28 is planned: "הודעה לבדיקה" for an agent, who and since when in the regular message, and reading "מחכה לבנק לבדוק ב-10.1" in a pasted list.
+
 **Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch. A long press on a reminder offers "בוצע", "עוד שעה" (comes again, the task keeps its time) and "מחר".
 
 **Paste a list.** Settings, "הוספת כמה משימות", or the link in the sheet of +. One task on each line, `name:` starts a list, and days and times are read as in quick add. "חשיבות 4" sets the importance. A line with the name of an open task updates that task and adds nothing. A preview shows before anything is added.
@@ -94,7 +103,7 @@ Swipe a row to tick it, or to move it to tomorrow.
 - `Shared/TodoistCopy.swift` decides what to send and is tested. `App/TodoistSync.swift` sends it: at opening, a few seconds after a change, and when leaving.
 - What was sent is kept in `todoist-copy.json`, apart from the tasks and the backups. Only the difference is sent, so what others write in Todoist stays. When an answer was lost, Todoist is read first and copies are found by name, so nothing is copied twice.
 - The key opens the whole Todoist account. It is only in the Keychain: never in a file, a backup, a log or the repository.
-- A list is a section, a step is a subtask, a week is its Saturday with the label `במהלך_השבוע`. Importance is a label (`חשיבות_4`) and a priority. A repeat is only a label, and the date is the next one.
+- A list is a section, a step is a subtask, a week is its Saturday with the label `במהלך_השבוע`. Importance is a label (`חשיבות_4`) and a priority. A repeat is only a label, and the date is the next one. A task that waits stays open, with the label `מחכה_לתשובה`, a line in the description, and the day to check as its date.
 
 **Message for an agent.** A task, or all open tasks of a list (three dots), can be copied as a message. It gives the date, asks the agent to do the work and not only explain, asks the agent to get approval before sending, paying, booking or deleting, and to return what is left in the form that "הוספת כמה משימות" reads.
 

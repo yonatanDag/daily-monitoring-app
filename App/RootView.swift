@@ -32,6 +32,8 @@ struct RootView: View {
             case .add: QuickAddSheet(model: model)
             case .task(let id):
                 if let task = model.data.task(id) { TaskSheet(task: task) }
+            case .check(let id):
+                if let task = model.data.task(id) { CheckDaySheet(task: task) }
             case .plan: PlanWeekSheet()
             case .widget: WidgetTasksScreen()
             case .guide: NavigationStack { GuideScreen() }

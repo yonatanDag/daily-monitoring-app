@@ -9,7 +9,7 @@ struct WidgetState {
     var problem: String?
 
     var message: String? {
-        problem ?? (content.left > 0 ? nil : content.total == 0 ? "אין משימות" : "הכול בוצע")
+        problem ?? (content.left > 0 ? nil : content.total == 0 ? (content.waitingCount > 0 ? "אין מה לעשות עכשיו" : "אין משימות") : "הכול בוצע")
     }
 }
 
@@ -155,8 +155,21 @@ private struct Rows: View {
                 ForEach(state.content.tasks.prefix(count)) { row($0) }
                 Spacer(minLength: 0)
             }
+            // Only in a place that no task needs.
+            if state.problem == nil, state.content.waitingCount > 0, state.content.left < count { waiting }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var waiting: some View {
+        let label = Label(HebrewText.waiting(state.content.waitingCount), systemImage: "hourglass")
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Color.secondText)
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .contentShape(.rect)
+        if let url = TaskLink.waiting { Link(destination: url) { label } } else { label }
     }
 
     private func row(_ task: TaskItem) -> some View {

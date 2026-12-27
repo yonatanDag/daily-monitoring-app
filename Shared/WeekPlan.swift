@@ -5,6 +5,7 @@ import Foundation
 /// - An open task from an earlier day counts as today's.
 /// - An open task from an earlier week, with no day, counts as this week's.
 /// - An important open task without any date shows in the current week.
+/// - A task that waits for an answer is not here until the day to check it. Then it counts as today's.
 struct WeekPlan {
     struct DayPlan: Identifiable {
         let day: Day
@@ -45,6 +46,11 @@ struct WeekPlan {
             if task.isDone { addDone(DoneEntry(task: task, day: Self.doneDay(task, today: today), isOccurrence: false)) }
             guard !task.isDone || keeping.contains(task.id) else { continue }
 
+            if task.isAway(on: today) { continue }
+            if task.waiting != nil {
+                if let index = index(of: today) { days[index].open.append(task) }
+                continue
+            }
             switch task.schedule {
             case .unplanned:
                 if start == today.weekStart, let importance = task.importance, importance >= Importance.high { important.append(task) }

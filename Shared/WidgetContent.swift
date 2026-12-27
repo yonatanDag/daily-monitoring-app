@@ -20,6 +20,8 @@ struct WidgetContent {
     let title: String
     let tasks: [TaskItem]
     let doneCount: Int
+    /// How many wait for an answer. They are never among the tasks.
+    let waitingCount: Int
 
     var left: Int { tasks.count }
     var total: Int { left + doneCount }
@@ -33,13 +35,14 @@ struct WidgetContent {
             case .only(let id): $0.listID == id
             }
         }
+        waitingCount = inLists.count { !$0.isDone && $0.isAway(on: today) }
         let show = show == .automatic && data.widgetMode == .chosen ? Show.chosen : show
         var tasks: [TaskItem]
         switch show {
         case .automatic:
             let plan = WeekPlan(tasks: inLists, week: today, today: today)
             // Tasks without a day come too, so the widget is not empty while something is left to do.
-            let unplanned = inLists.filter { !$0.isDone && $0.schedule == .unplanned }.sorted(by: WeekPlan.order)
+            let unplanned = inLists.filter { !$0.isDone && $0.schedule == .unplanned && $0.waiting == nil }.sorted(by: WeekPlan.order)
             (title, tasks, doneCount) = (unplanned.isEmpty ? "השבוע" : "המשימות שלי", plan.planned + unplanned, plan.done.count)
         case .today:
             let day = WeekPlan(tasks: inLists, week: today, today: today).days[today.weekday]
@@ -47,7 +50,7 @@ struct WidgetContent {
         case .chosen:
             let chosen = inLists.filter { $0.widgetOrder != nil }
             title = "המשימות שלי"
-            tasks = chosen.filter { !$0.isDone }.sorted(by: WeekPlan.order)
+            tasks = chosen.filter { !$0.isDone && !$0.isAway(on: today) }.sorted(by: WeekPlan.order)
             doneCount = WeekPlan(tasks: chosen, week: today, today: today).done.count
         }
         if order == .byImportance {

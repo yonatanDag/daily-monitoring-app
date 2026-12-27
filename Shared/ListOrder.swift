@@ -7,8 +7,12 @@ enum ListOrder: String, CaseIterable, Sendable {
 
 extension AppData {
     /// - Parameter keeping: tasks that were ticked a moment ago and still show in their place.
-    func openTasks(in lists: WidgetContent.Lists, order: ListOrder, today: Day, keeping: Set<String> = []) -> [TaskItem] {
+    /// - Parameter withWaiting: also the tasks that wait for an answer.
+    func openTasks(
+        in lists: WidgetContent.Lists, order: ListOrder, today: Day, keeping: Set<String> = [], withWaiting: Bool = false
+    ) -> [TaskItem] {
         let tasks = tasks
+            .filter { withWaiting || !$0.isAway(on: today) }
             .filter { (lists == .all || lists == .only($0.listID)) && (!$0.isDone || keeping.contains($0.id)) }
             .sorted(by: WeekPlan.order)
         // Tasks with the same rank stay by date.
@@ -26,7 +30,7 @@ extension AppData {
     /// Saves the order in which the person put these tasks. There is one order for all lists:
     /// the tasks change places among themselves, and all others stay where they are.
     mutating func arrange(_ ids: [String]) {
-        var all = openTasks(in: .all, order: .mine, today: Day(.now)).map(\.id)
+        var all = openTasks(in: .all, order: .mine, today: Day(.now), withWaiting: true).map(\.id)
         let moved = Set(ids)
         let places = all.indices.filter { moved.contains(all[$0]) }
         for (place, id) in zip(places, ids.filter(Set(all).contains)) { all[place] = id }
@@ -35,12 +39,13 @@ extension AppData {
         }
     }
 
-    /// Tasks that hold every word, in the name, the notes, the steps or the name of the list.
+    /// Tasks that hold every word, in the name, the notes, the steps, the name of the list or who has to answer.
     func search(_ text: String) -> [TaskItem] {
         let words = text.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return [] }
         return tasks.filter { task in
-            let places = [task.title, task.note, list(task.listID)?.name ?? PastedTasks.generalList] + task.steps.map(\.title)
+            var places = [task.title, task.note, list(task.listID)?.name ?? PastedTasks.generalList] + task.steps.map(\.title)
+            if let from = task.waiting?.from { places.append(from) }
             return words.allSatisfy { word in places.contains { $0.localizedStandardContains(word) } }
         }
     }

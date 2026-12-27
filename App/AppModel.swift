@@ -15,11 +15,19 @@ final class AppModel {
         case paste
         case export
         case todoist
+        /// Chooses when to check a task that waits.
+        case check(String)
 
         var id: Self { self }
     }
 
     typealias ListFilter = WidgetContent.Lists
+
+    /// A screen inside "רשימות".
+    enum ListPage: Hashable {
+        case tasks(ListFilter)
+        case waiting
+    }
 
     struct Toast: Identifiable {
         let id = UUID()
@@ -46,7 +54,7 @@ final class AppModel {
     var selectedDay: Day?
     var filter = ListFilter.all
     /// Open list screens.
-    var listPath: [ListFilter] = []
+    var listPath: [ListPage] = []
     var sheet: Sheet?
     var toast: Toast?
 
@@ -117,8 +125,13 @@ final class AppModel {
         WeekPlan(tasks: data.tasks.filter(matchesFilter), week: week, today: today, keeping: justDone)
     }
 
+    /// What is left to do, so without the tasks that wait for an answer.
     var openTasks: [TaskItem] {
-        data.tasks.filter { !$0.isDone }
+        data.tasks.filter { !$0.isDone && !$0.isAway(on: today) }
+    }
+
+    var waitingTasks: [TaskItem] {
+        data.waitingTasks(today: today, keeping: justDone)
     }
 
     func listName(_ id: String?) -> String {
@@ -254,6 +267,37 @@ final class AppModel {
         }
     }
 
+    func startWaiting(_ task: TaskItem) {
+        guard let before = data.task(task.id) else { return }
+        if update({ [today] in $0.startWaiting(task.id, today: today) }) { show("מחכה לתשובה", undoTo: before) }
+    }
+
+    func gotAnswer(_ task: TaskItem) {
+        guard let before = data.task(task.id) else { return }
+        if update({ $0.gotAnswer(task.id) }), let after = data.task(task.id) { show(backText(after), undoTo: before) }
+    }
+
+    /// Says where a task went, because it may have no day.
+    func backText(_ task: TaskItem) -> String {
+        let place = switch task.schedule {
+        case .unplanned: "רשימה \(listName(task.listID))"
+        case .day(let day): HebrewText.name(max(day, today), today: today)
+        case .week(let start): HebrewText.weekName(max(start, today.weekStart), today: today)
+        }
+        return "המשימה חזרה ל\(place)"
+    }
+
+    func checkAgain(_ task: TaskItem, on day: Day) -> Bool {
+        guard let before = data.task(task.id), update({ $0.checkAgain(task.id, on: day) }) else { return false }
+        show("לבדוק שוב: \(HebrewText.name(day, today: today))", undoTo: before)
+        return true
+    }
+
+    func askedAgain(_ task: TaskItem) {
+        guard let before = data.task(task.id) else { return }
+        if update({ [today] in $0.askedAgain(task.id, today: today) }) { show("הספירה התחילה מחדש", undoTo: before) }
+    }
+
     func delete(_ task: TaskItem) {
         guard let before = data.task(task.id) else { return }
         if update({ $0.tasks.removeAll { $0.id == task.id } }) {
@@ -304,7 +348,7 @@ final class AppModel {
         return true
     }
 
-    private func show(_ text: String, undoTo task: TaskItem) {
+    func show(_ text: String, undoTo task: TaskItem) {
         toast = Toast(text: text) { [weak self] in
             self?.justDone.remove(task.id)
             self?.update { $0.restore(task) }
@@ -352,12 +396,19 @@ final class AppModel {
             reload()
             showWeek(today.weekStart)
             (tab, filter, sheet) = (.week, .all, .add)
+        } else if TaskLink.isWaiting(url) {
+            showWaiting()
         } else if Renewal.isDone(url) {
             showRenewal()
             Task { await renewed() }
         } else if Renewal.isShow(url) {
             showRenewal()
         }
+    }
+
+    func showWaiting() {
+        reload()
+        (sheet, tab, listPath) = (nil, .lists, [.waiting])
     }
 
     func openTask(_ id: String) {
@@ -402,8 +453,11 @@ final class AppModel {
     }
 
     var newTaskList: String? {
-        let lists = tab == .lists ? listPath.last : filter
-        if case .only(let id)? = lists { return id }
+        if tab == .lists {
+            if case .tasks(.only(let id))? = listPath.last { return id }
+        } else if case .only(let id) = filter {
+            return id
+        }
         return nil
     }
 
