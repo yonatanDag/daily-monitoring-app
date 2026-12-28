@@ -31,11 +31,16 @@ extension AppData {
         if let occurrence {
             guard let entry = tasks[index].log.lastIndex(of: occurrence) else { return }
             tasks[index].log.remove(at: entry)
+            if let rule = tasks[index].repeats, case .day(let next) = tasks[index].schedule {
+                // It may have been done late, and must still return to its own weekday.
+                var date = tasks[index].repeatsFrom ?? next
+                while date > occurrence { date = date - rule.days }
+                tasks[index].repeatsFrom = date == occurrence ? nil : date
+            }
             tasks[index].schedule = .day(occurrence)
-        } else {
-            tasks[index].isDone = false
-            tasks[index].doneOn = nil
         }
+        tasks[index].isDone = false
+        tasks[index].doneOn = nil
     }
 
     /// Moves only this date. A weekly task returns to its own weekday afterwards.

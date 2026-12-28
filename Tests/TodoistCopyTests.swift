@@ -234,4 +234,13 @@ final class TodoistCopyTests: XCTestCase {
         send(sample(), &copy, &server)
         XCTAssertEqual(try JSONDecoder().decode(TodoistCopy.self, from: JSONEncoder().encode(copy)), copy)
     }
+
+    func testASectionThatWasDeletedInTodoistIsMadeAgain() throws {
+        let data = AppData(tasks: [TaskItem(id: "a", title: "a", listID: "x")], lists: [TaskList(id: "x", name: "x", color: 0)])
+        var copy = TodoistCopy(project: "p", sections: ["x": .init(remoteID: "gone", name: "x")])
+        let remote = try JSONDecoder().decode(TodoistCopy.Remote.self, from: Data(
+            #"{"projects":[{"id":"p","name":"other"}],"sections":[],"items":[]}"#.utf8))
+        copy.adopt(remote, for: data, today: today)
+        XCTAssertEqual(copy.commands(for: data, today: today).map(\.type), ["section_add"])
+    }
 }

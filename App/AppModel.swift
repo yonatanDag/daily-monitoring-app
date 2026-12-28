@@ -75,7 +75,9 @@ final class AppModel {
         week = Day(clock()).weekStart
         reload()
         todoist.newest = { [weak self] in
-            guard let self, self.problem == nil else { return nil }
+            // Without the shared folder, or with nothing at all, the tasks are missing and not deleted.
+            // Then the copy in Todoist must stay as it is.
+            guard let self, self.problem == nil, self.isShared, !self.data.tasks.isEmpty else { return nil }
             return (self.data, self.today)
         }
     }

@@ -329,6 +329,9 @@ struct TodoistCopy: Codable, Equatable, Sendable {
             self = TodoistCopy(project: projects.first { $0.name == Self.projectName }?.id, isUnsure: false, lastCopy: lastCopy)
         }
         guard let project else { return }
+        // A section that was deleted in Todoist is made again. Otherwise every new task of its list would be refused.
+        let existing = Set(remote.sections.filter { $0.project_id == project && $0.is_deleted != true && $0.is_archived != true }.map(\.id))
+        sections = sections.filter { existing.contains($0.value.remoteID) }
 
         for list in data.lists where sections[list.id] == nil {
             let known = Set(sections.values.map(\.remoteID))

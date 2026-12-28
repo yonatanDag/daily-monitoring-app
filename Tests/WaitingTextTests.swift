@@ -185,4 +185,11 @@ final class WaitingTextTests: XCTestCase {
         data.setInWidget("a", true)
         XCTAssertFalse(WidgetContent(data: data, today: today).isNothingChosen)
     }
+
+    func testATimeNeedsADayAlsoWhenTheyComeFromTwoPlaces() {
+        let text = "לשלוח טופס השבוע מחכה לבנק ב-10:00"
+        let line = PastedTasks(text, today: today, now: ClockTime(hour: 8, minute: 0)!).lines[0]
+        XCTAssertEqual(line.schedule, .week(today.weekStart))
+        XCTAssertNil(line.time)
+    }
 }

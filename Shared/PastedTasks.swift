@@ -29,9 +29,11 @@ struct PastedTasks: Equatable {
             if let waits = WaitingLine(line, today: today, now: now) {
                 let found = QuickText(waits.task, today: today, now: now)
                 if !found.title.isEmpty {
+                    let schedule = found.schedule ?? waits.rest.schedule ?? .unplanned
                     lines.append(Line(
-                        title: found.title, list: list, schedule: found.schedule ?? waits.rest.schedule ?? .unplanned,
-                        time: found.time ?? waits.rest.time, importance: found.importance ?? waits.rest.importance,
+                        title: found.title, list: list, schedule: schedule,
+                        // The day and the time can come from two places, and a time needs a day.
+                        time: schedule.day == nil ? nil : found.time ?? waits.rest.time, importance: found.importance ?? waits.rest.importance,
                         waiting: Waiting(from: waits.from, since: today, checkOn: waits.checkOn)))
                     continue
                 }

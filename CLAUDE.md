@@ -104,6 +104,7 @@ Swipe a row to tick it, or to move it to tomorrow.
 **Todoist.** Settings, "העתקה ל-Todoist". Off until the person pastes the key of their account. It copies the open tasks one way, into a project of its own ("המשימות מהאייפון"), and never changes a task on the phone.
 - `Shared/TodoistCopy.swift` decides what to send and is tested. `App/TodoistSync.swift` sends it: at opening, a few seconds after a change, and when leaving.
 - What was sent is kept in `todoist-copy.json`, apart from the tasks and the backups. Only the difference is sent, so what others write in Todoist stays. When an answer was lost, Todoist is read first and copies are found by name, so nothing is copied twice.
+- Nothing is sent when the shared folder is missing or there are no tasks at all: then the tasks are lost and not deleted, and the copy must stay.
 - The key opens the whole Todoist account. It is only in the Keychain: never in a file, a backup, a log or the repository.
 - A list is a section, a step is a subtask, a week is its Saturday with the label `במהלך_השבוע`. Importance is a label (`חשיבות_4`) and a priority. A repeat is only a label, and the date is the next one. A task that waits stays open, with the label `מחכה_לתשובה`, a line in the description, and the day to check as its date.
 

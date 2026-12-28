@@ -2,7 +2,9 @@ import SwiftUI
 
 /// Everything about one task. Nothing is saved before "שמירה".
 struct TaskSheet: View {
-    let original: TaskItem
+    /// The task as it was when the sheet opened. State, because the task itself can change below an open sheet,
+    /// and then a tick in the widget would look like a change that was made here.
+    @State private var original: TaskItem
     @State private var draft: TaskItem
     @State private var newStep = ""
     @State private var showsTime = false
@@ -14,7 +16,7 @@ struct TaskSheet: View {
     @FocusState private var addsStep: Bool
 
     init(task: TaskItem) {
-        original = task
+        _original = State(initialValue: task)
         _draft = State(initialValue: task)
     }
 
@@ -203,14 +205,16 @@ struct TaskSheet: View {
     @ViewBuilder private var waitingButtons: some View {
         waitingButton("ענו לי", isMain: true) {
             draft.waiting = nil
+            let before = model.data.task(original.id) ?? original
             guard canSave, save() else { return }
-            model.show(model.backText(draft), undoTo: original)
+            model.show(model.backText(model.data.task(original.id) ?? draft), undoTo: before)
         }
         waitingButton("עוד לא ענו") { showsCheck = true }
         waitingButton("פניתי שוב") {
             draft.waiting?.askAgain(today: model.today)
+            let before = model.data.task(original.id) ?? original
             guard canSave, save() else { return }
-            model.show("הספירה התחילה מחדש", undoTo: original)
+            model.show("הספירה התחילה מחדש", undoTo: before)
         }
     }
 
