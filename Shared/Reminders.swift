@@ -37,10 +37,12 @@ enum Reminders {
     /// iOS keeps only 64 waiting notifications of an app.
     static let limit = 60
 
-    static func plan(_ data: AppData, today: Day, now: ClockTime) -> [Reminder] {
+    /// - Parameter limit: how many places are left for them.
+    static func plan(_ data: AppData, today: Day, now: ClockTime, limit: Int = Reminders.limit) -> [Reminder] {
         guard data.remindersOff != true else { return [] }
         let all = data.tasks.flatMap { task -> [Reminder] in
-            guard !task.isDone, let time = task.time ?? data.regularTime else { return [] }
+            // A task that waits for an answer is quiet, and WaitingNotice speaks of it.
+            guard !task.isDone, task.waiting == nil, let time = task.time ?? data.regularTime else { return [] }
             return dates(of: task, today: today)
                 .filter { ($0, time) > (today, now) }
                 .map { Reminder(taskID: task.id, title: task.title, list: data.list(task.listID)?.name ?? "", day: $0, time: time) }
@@ -66,8 +68,11 @@ enum Reminders {
     @discardableResult
     static func sync(_ data: AppData, asks: Bool, date: Date = .now) async -> Bool {
         let center = UNUserNotificationCenter.current()
-        let wanted = plan(data, today: Day(date), now: ClockTime(date))
-        let wantedStamps = Dictionary(wanted.map { ($0.id, $0.stamp) }, uniquingKeysWith: { first, _ in first })
+        let (today, now) = (Day(date), ClockTime(date))
+        let notices = WaitingNotice.plan(data, today: today, now: now)
+        let wanted = plan(data, today: today, now: now, limit: limit - notices.count)
+        let wantedStamps = Dictionary(
+            wanted.map { ($0.id, $0.stamp) } + notices.map { ($0.id, $0.stamp) }, uniquingKeysWith: { first, _ in first })
 
         var waiting: Set<String> = []
         var outdated: [String] = []
@@ -84,10 +89,12 @@ enum Reminders {
         center.removePendingNotificationRequests(withIdentifiers: outdated)
 
         let shown = await center.deliveredNotifications().map(\.request.identifier)
-        center.removeDeliveredNotifications(withIdentifiers: shown.filter { isOver($0, data) })
+        center.removeDeliveredNotifications(withIdentifiers: shown.filter {
+            WaitingNotice.isNotice($0) ? WaitingNotice.isOver($0, data, today: today) : isOver($0, data)
+        })
 
         var status = await center.notificationSettings().authorizationStatus
-        if status == .notDetermined, asks, !wanted.isEmpty {
+        if status == .notDetermined, asks, !wantedStamps.isEmpty {
             _ = try? await center.requestAuthorization(options: [.alert, .sound])
             status = await center.notificationSettings().authorizationStatus
         }
@@ -97,14 +104,17 @@ enum Reminders {
         for reminder in wanted where !waiting.contains(reminder.id) {
             try? await center.add(request(reminder))
         }
+        for notice in notices where !waiting.contains(notice.id) {
+            try? await center.add(request(notice))
+        }
         return true
     }
 
-    /// True when a notification on the screen speaks of a task that is done, deleted or moved to a later day.
+    /// True when a notification on the screen speaks of a task that is done, deleted, moved to a later day or waits for an answer.
     static func isOver(_ id: String, _ data: AppData) -> Bool {
         let parts = id.split(separator: "|")
         guard parts.count >= 2, let day = Day(iso: String(parts[1])) else { return false }
-        guard let task = data.task(String(parts[0])), !task.isDone, let planned = task.schedule.day else { return true }
+        guard let task = data.task(String(parts[0])), !task.isDone, task.waiting == nil, let planned = task.schedule.day else { return true }
         return planned > day
     }
 
@@ -136,12 +146,26 @@ enum Reminders {
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)))
     }
 
-    static func trigger(_ reminder: Reminder) -> DateComponents {
-        let (year, month, day) = reminder.day.parts
+    static func trigger(_ reminder: Reminder) -> DateComponents { trigger(reminder.day, reminder.time) }
+
+    static func trigger(_ date: Day, _ time: ClockTime) -> DateComponents {
+        let (year, month, day) = date.parts
         // Without a time zone, so 10:00 stays 10:00 on a trip. The phone itself may use another calendar.
         return DateComponents(
             calendar: Calendar(identifier: .gregorian), year: year, month: month, day: day,
-            hour: reminder.time.minutes / 60, minute: reminder.time.minutes % 60)
+            hour: time.minutes / 60, minute: time.minutes % 60)
+    }
+
+    /// Without buttons, since it speaks of many tasks. A tap opens the list of them.
+    private static func request(_ notice: WaitingNotice) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.body = notice.body
+        content.sound = .default
+        content.userInfo = ["stamp": notice.stamp]
+        return UNNotificationRequest(
+            identifier: notice.id, content: content,
+            trigger: UNCalendarNotificationTrigger(dateMatching: trigger(notice.day, notice.time), repeats: false))
     }
 
     private static func request(_ reminder: Reminder) -> UNNotificationRequest {

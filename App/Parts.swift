@@ -47,6 +47,7 @@ struct TaskRow: View {
     @State private var taps = 0
 
     private var done: Bool { isDone ?? task.isDone }
+    private var isAway: Bool { task.isAway(on: model.today) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -60,15 +61,26 @@ struct TaskRow: View {
 
             Button { model.sheet = .task(task.id) } label: {
                 HStack(spacing: 10) {
-                    Text(task.title)
-                        .font(.body.weight(.medium))
-                        .strikethrough(done)
-                        .foregroundStyle(done ? Color.secondText : Color.mainText)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(3)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(task.title)
+                            .font(.body.weight(.medium))
+                            .strikethrough(done)
+                            .foregroundStyle(done ? Color.secondText : Color.mainText)
+                            .lineLimit(3)
+                        if !done, let waiting = task.waiting { WaitingDetails(waiting: waiting, today: model.today) }
+                    }
+                    .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
-                    if !done { ImportanceBadge(task, today: model.today) }
-                    if let trailing {
+                    if !done, !isAway { ImportanceBadge(task, today: model.today) }
+                    if isAway, !done, let waiting = task.waiting {
+                        let isLong = model.data.isLong(task, today: model.today)
+                        Text(Waiting.daysText(waiting.days(on: model.today)))
+                            .font(.subheadline.weight(isLong ? .bold : .medium))
+                            .foregroundStyle(isLong ? Color.waiting : Color.secondText)
+                            .lineLimit(1)
+                            .layoutPriority(1)
+                            .accessibilityLabel("מחכה \(Waiting.daysText(waiting.days(on: model.today)))\(isLong ? ", הרבה זמן" : "")")
+                    } else if let trailing {
                         Text(trailing)
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(!done && task.isNow(model.today) ? Color.accent : Color.secondText)
@@ -94,10 +106,25 @@ struct TaskRow: View {
                 .tint(Color.accent)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if !done {
+            if !done, !isAway {
                 Button("מחר", systemImage: "calendar") { model.moveToTomorrow(task) }
                     .tint(Color.secondText)
             }
+        }
+        .contextMenu { if !done { menu } }
+    }
+
+    @ViewBuilder private var menu: some View {
+        if task.waiting == nil {
+            Button("בוצע", systemImage: "checkmark", action: toggle)
+            Button("מחכה לתשובה", systemImage: "hourglass") { model.startWaiting(task) }
+            Button("מחר", systemImage: "calendar") { model.moveToTomorrow(task) }
+        } else {
+            Button("ענו לי", systemImage: "envelope.open") { model.gotAnswer(task) }
+            Button("עוד לא ענו", systemImage: "calendar") { model.sheet = .check(task.id) }
+            Button("פניתי שוב", systemImage: "arrow.clockwise") { model.askedAgain(task) }
+            Button("הודעה לבדיקה", systemImage: "paperplane") { model.copyCheck([task]) }
+            Button("בוצע", systemImage: "checkmark", action: toggle)
         }
     }
 
