@@ -6,6 +6,7 @@ enum AgentMessage {
         var about = "המשימה: \(task.title)\nרשימה: \(list)"
         if let when = when(task, today: today) { about += "\nמועד: \(when)" }
         if let importance = task.importance { about += "\nחשיבות: \(importance) מתוך 5" }
+        if let waiting = task.waiting { about += "\n\(waiting.summary(today: today))" }
         // An agent often does not know the date.
         about += "\nהתאריך היום: \(date(today)) \(today.parts.year)"
         var parts = ["אשמח לעזרה במשימה אחת. המטרה היא לסיים אותה, או להשאיר לי כמה שפחות.", about]
@@ -46,6 +47,45 @@ enum AgentMessage {
         ].joined(separator: "\n\n")
     }
 
+    /// "הודעה לבדיקה": asks whether the answers came, and prepares the next request to who did not answer.
+    static func check(_ tasks: [TaskItem], data: AppData, today: Day) -> String {
+        let items = tasks.enumerated().map { index, task in
+            var lines = [tasks.count == 1 ? "המשימה: \(task.title)" : "\(index + 1). \(task.title)"]
+            if let waiting = task.waiting {
+                lines.append("ממי מחכים: \(waiting.from ?? "לא כתוב. אפשר להבין מהשם ומהפרטים, ואם לא, לשאול")")
+                lines.append("מחכים מאז: \(date(waiting.since)) \(waiting.since.parts.year)")
+                if let again = waiting.askedAgain { lines.append("פניתי שוב: \(date(again)) \(again.parts.year)") }
+                let days = waiting.days(on: today)
+                lines.append("כמה זמן עבר\(waiting.askedAgain == nil ? "" : " מהפנייה האחרונה"): \(days == 0 ? "פניתי היום" : Waiting.daysText(days))")
+            }
+            lines.append("רשימה: \(data.list(task.listID)?.name ?? PastedTasks.generalList)")
+            let note = clean(task.note)
+            if !note.isEmpty { lines.append("פרטים: \(note)") }
+            let steps = task.steps.filter { !$0.isDone }.map(\.title)
+            if !steps.isEmpty { lines.append("צעדים שנשארו: \(steps.joined(separator: ", "))") }
+            return lines.joined(separator: "\n")
+        }
+        let first = tasks.count == 1
+            ? "עשיתי את שלי במשימה הזאת, ועכשיו היא תלויה בתשובה. אשמח לבדיקה אם כבר ענו."
+            : "עשיתי את שלי במשימות האלה, ועכשיו הן תלויות בתשובה. אשמח לבדיקה אם כבר ענו."
+        return [
+            "\(first)\nהתאריך היום: \(date(today)) \(today.parts.year)",
+            items.joined(separator: "\n\n"),
+            """
+            איך לעבוד:
+            1. קודם לבדוק אם כבר הגיעה תשובה, למשל במייל. אם אין לך גישה למקום שבו היא אמורה להגיע, לכתוב את זה ולא לנחש.
+            2. אם ענו: לכתוב בקצרה מה ענו, ומה הצעד הבא.
+            3. אם לא ענו: להכין לי הודעת תזכורת קצרה ומנומסת לגורם הזה, מוכנה להעתקה. לא לשלוח אותה בלי אישור שלי.
+            4. אם צריך לפנות בטלפון או באתר: לכתוב לי בדיוק למי לפנות, עם מספר או קישור שנבדקו, ומה להגיד.
+            5. לא לשלוח, לשלם, להזמין או למחוק שום דבר בלי אישור שלי.
+            """,
+            """
+            בסוף, אם משהו עוד מחכה, לכתוב אותו בגוש טקסט נפרד להעתקה. שורה לכל משימה, עם השם המדויק שלה, ממי מחכים ומתי כדאי לבדוק שוב. למשל:
+            \(tasks.first?.title ?? "") מחכה לתשובה מ\(tasks.first?.waiting?.from ?? "הבנק") לבדוק ב-\((today + 3).parts.day).\((today + 3).parts.month)
+            """,
+        ].joined(separator: "\n\n")
+    }
+
     private static func rules(from first: Int) -> String {
         [
             "לבצע ולא רק להסביר: לחפש, להשוות, לחשב, ולנסח הודעות ומסמכים מוכנים להעתקה.",
@@ -67,7 +107,7 @@ enum AgentMessage {
 
     /// "- להזמין שולחן (מחר 10:00, חשיבות 4). ליד החלון. צעדים: להתקשר"
     private static func line(_ task: TaskItem, today: Day) -> String {
-        let details = [HebrewText.when(task, today: today), task.importance.map { "חשיבות \($0)" }].compactMap(\.self)
+        let details = [HebrewText.when(task, today: today), task.importance.map { "חשיבות \($0)" }, task.waiting?.summary(today: today)].compactMap(\.self)
         var text = "- \(task.title)"
         if !details.isEmpty { text += " (\(details.joined(separator: ", ")))" }
         let note = clean(task.note).split(whereSeparator: \.isNewline).joined(separator: ", ")
@@ -77,11 +117,11 @@ enum AgentMessage {
         return text
     }
 
-    private static func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    static func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private static func date(_ day: Day) -> String { "יום \(HebrewText.weekday(day)), \(HebrewText.dayAndMonth(day))" }
+    static func date(_ day: Day) -> String { "יום \(HebrewText.weekday(day)), \(HebrewText.dayAndMonth(day))" }
 
-    private static func when(_ task: TaskItem, today: Day) -> String? {
+    static func when(_ task: TaskItem, today: Day) -> String? {
         switch task.schedule {
         case .unplanned: nil
         case .week(let start): "במהלך השבוע של \(HebrewText.weekRange(max(start, today.weekStart)))"

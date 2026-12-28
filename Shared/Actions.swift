@@ -15,6 +15,8 @@ extension AppData {
             tasks[index].repeatsFrom = nil
             tasks[index].log = Array((tasks[index].log + [max(day, today)]).suffix(120))
             tasks[index].schedule = .day(next)
+            // The answer belonged to this date.
+            tasks[index].waiting = nil
             for step in tasks[index].steps.indices { tasks[index].steps[step].isDone = false }
         } else {
             tasks[index].isDone = true
@@ -29,16 +31,26 @@ extension AppData {
         if let occurrence {
             guard let entry = tasks[index].log.lastIndex(of: occurrence) else { return }
             tasks[index].log.remove(at: entry)
+            if let rule = tasks[index].repeats, case .day(let next) = tasks[index].schedule {
+                // It may have been done late, and must still return to its own weekday.
+                var date = tasks[index].repeatsFrom ?? next
+                while date > occurrence { date = date - rule.days }
+                tasks[index].repeatsFrom = date == occurrence ? nil : date
+            }
             tasks[index].schedule = .day(occurrence)
-        } else {
-            tasks[index].isDone = false
-            tasks[index].doneOn = nil
         }
+        tasks[index].isDone = false
+        tasks[index].doneOn = nil
     }
 
     /// Moves only this date. A weekly task returns to its own weekday afterwards.
+    /// A task that came back to be checked waits one more day, and keeps its own date.
     mutating func moveToTomorrow(_ id: String, today: Day) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        if tasks[index].waiting != nil {
+            tasks[index].waiting?.checkOn = today + 1
+            return
+        }
         if tasks[index].repeats != nil, tasks[index].repeatsFrom == nil {
             tasks[index].repeatsFrom = tasks[index].schedule.day
         }

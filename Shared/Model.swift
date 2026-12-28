@@ -85,6 +85,8 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     var importance: Int?
     /// The place in the one order that the person made by hand. A single list shows its own part of it.
     var listOrder: Int?
+    /// Set while the task depends on an answer of someone else. Optional, so older files can still be read.
+    var waiting: Waiting?
 }
 
 enum WidgetMode: String, Codable, Sendable {
@@ -123,6 +125,12 @@ struct AppData: Codable, Equatable, Sendable {
     /// nil means as the iPhone.
     var look: AppLook?
     var widgetLook: WidgetLook?
+    /// nil means that the daily reminder about what waits is on.
+    var waitingReminderOff: Bool?
+    /// nil means 10:00.
+    var waitingTime: ClockTime?
+    /// After how many days a task waits long. nil means 7.
+    var waitingDays: Int?
 
     func task(_ id: String) -> TaskItem? {
         tasks.first { $0.id == id }

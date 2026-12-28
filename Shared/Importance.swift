@@ -22,7 +22,7 @@ extension TaskItem {
     /// It is never saved, so moving the task to a later day lowers it again.
     func importance(on today: Day) -> Int {
         let chosen = importance ?? Importance.regular
-        guard let day = schedule.day else { return chosen }
+        guard let day = needsCheck(on: today) ? today : schedule.day else { return chosen }
         let raise = switch day.number - today.number {
         case ...0: 2
         case 1...2: 1

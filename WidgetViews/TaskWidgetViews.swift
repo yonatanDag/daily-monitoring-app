@@ -9,7 +9,11 @@ struct WidgetState {
     var problem: String?
 
     var message: String? {
-        problem ?? (content.left > 0 ? nil : content.total == 0 ? "אין משימות" : "הכול בוצע")
+        if let problem { return problem }
+        if content.left > 0 { return nil }
+        if content.total > 0 { return "הכול בוצע" }
+        if content.isNothingChosen { return "לא נבחרו משימות. בוחרים באפליקציה." }
+        return content.waitingCount > 0 ? "אין מה לעשות עכשיו" : "אין משימות"
     }
 }
 
@@ -149,14 +153,69 @@ private struct Rows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let message = state.message {
+            if let message = state.message, state.problem != nil || state.content.waiting.isEmpty {
                 Message(text: message).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ForEach(state.content.tasks.prefix(count)) { row($0) }
+                ForEach(state.content.rows(count)) { item in
+                    switch item {
+                    case .task(let task): row(task)
+                    case .waiting(let task): waitingRow(task)
+                    }
+                }
                 Spacer(minLength: 0)
             }
+            // The automatic widget has rows for them. The others only say how many, in a place that no task needs.
+            if state.problem == nil, state.content.waiting.isEmpty, state.content.waitingCount > 0, state.content.left < count { waiting }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// An hourglass and not a circle, so it does not look like something to do. A tap opens the task.
+    @ViewBuilder private func waitingRow(_ task: TaskItem) -> some View {
+        let row = HStack(spacing: 0) {
+            Image(systemName: "hourglass")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.waiting)
+                .widgetAccentable()
+                .frame(width: 44)
+                .accessibilityLabel("מחכה לתשובה")
+            HStack(spacing: 6) {
+                Text(task.title)
+                    .font(.rowTitle)
+                    .foregroundStyle(Color.mainText)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if let waiting = task.waiting {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(Waiting.daysText(waiting.days(on: state.today)))
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(state.data.isLong(task, today: state.today) ? Color.waiting : Color.secondText)
+                        if let from = waiting.from {
+                            Text(from).font(.caption2).foregroundStyle(Color.secondText)
+                        }
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: 84, alignment: .trailing)
+                    .layoutPriority(1)
+                }
+            }
+        }
+        .frame(height: height)
+        .contentShape(.rect)
+        if let url = TaskLink.url(task.id) { Link(destination: url) { row } } else { row }
+    }
+
+    @ViewBuilder private var waiting: some View {
+        let label = Label(HebrewText.waiting(state.content.waitingCount), systemImage: "hourglass")
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Color.secondText)
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .contentShape(.rect)
+        if let url = TaskLink.waiting { Link(destination: url) { label } } else { label }
     }
 
     private func row(_ task: TaskItem) -> some View {
@@ -283,6 +342,8 @@ struct LockScreenRing: View {
             Circle().inset(by: 3).trim(from: 0, to: share)
                 .stroke(.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                // Right to left turns the rotation around, and then the ring would start at the bottom.
+                .environment(\.layoutDirection, .leftToRight)
                 .widgetAccentable()
         }
     }
