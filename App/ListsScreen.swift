@@ -196,6 +196,7 @@ struct ListScreen: View {
 
     var body: some View {
         let open = model.open(in: lists, order: order)
+        let waiting = model.waitingTasks.filter { lists == .all || lists == .only($0.listID) }
         List {
             if !open.isEmpty {
                 Section {
@@ -230,10 +231,10 @@ struct ListScreen: View {
                     Text("הסדר שלי").tag(ListOrder.mine)
                 }
                 Button("הודעה לסוכן", systemImage: "paperplane") {
-                    UIPasteboard.general.string = AgentMessage.text(for: open, data: model.data, today: model.today)
+                    UIPasteboard.general.string = AgentMessage.text(for: open + waiting, data: model.data, today: model.today)
                     model.toast = AppModel.Toast(text: "ההודעה הועתקה. אפשר להדביק אצל הסוכן")
                 }
-                .disabled(open.isEmpty)
+                .disabled(open.isEmpty && waiting.isEmpty)
                 if let list {
                     Button("שינוי שם וצבע", systemImage: "pencil") { editor = .existing(list) }
                     Button("מחיקת הרשימה", systemImage: "trash", role: .destructive) { asksToDelete = true }

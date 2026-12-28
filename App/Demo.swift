@@ -6,7 +6,7 @@ import Foundation
 enum Demo {
     private static let screen = UserDefaults.standard.string(forKey: "demo")
 
-    static var showsWidgets: Bool { screen == "widgets" || screen == "lock" }
+    static var showsWidgets: Bool { ["widgets", "lock", "waitwidgets"].contains(screen) }
     static var showsLockScreen: Bool { screen == "lock" }
     static var searchText: String { screen == "search" ? "ספר" : "" }
     static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00 חשיבות 4" : "" }
@@ -95,6 +95,8 @@ enum Demo {
             data.widgetMode = .chosen
             for id in ["table", "readme", "gift"] { data.setInWidget(id, true) }
         }
+        // Little to do, so that what waits has rows.
+        if screen == "waitwidgets" { data.tasks.removeAll { ["readme", "plants", "map", "seeds", "tent", "cooler"].contains($0.id) } }
         if screen == "settings" { data.regularTime = ClockTime(hour: 9, minute: 0) }
         for (id, importance) in ["table": 4, "plants": 2, "readme": 5, "novel": 1, "map": 3, "boxes": 2, "seeds": 4, "tent": 4, "roof": 4, "boiler": 3, "order": 2, "cooler": 3] {
             if let index = data.tasks.firstIndex(where: { $0.id == id }) { data.tasks[index].importance = importance }

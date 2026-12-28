@@ -7,7 +7,7 @@ Answer the person in the language they write in. The app's own text is Hebrew.
 ## Where things stand
 
 - Milestones 0 to 3 are built. The person tested builds 9, 12, 13, 15 to 17 and 23 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, the message for an agent, and renewing with a shortcut all work. Their real tasks are in the app since build 12, so never risk the saved data.
-- Installing: free Apple account and AltStore Classic. The app must be renewed every 7 days, with the person's computer on and on the same Wi-Fi.
+- Installing: free Apple account. AltStore Classic until build 23. Its login to Apple stopped working in December 2026, so build 27 was installed over it with iloader on Windows ("Import IPA", phone on a cable), and the tasks stayed. The app must be renewed every 7 days, now by installing again the same way with the same Apple account. "חידוש עכשיו" runs the shortcut of AltStore, which does not renew such a copy.
 - Todoist sync was planned as milestone 4 and dropped. It came back in December 2026 because the person's agent works with Todoist: build 26 has stage A, a copy one way (see "Todoist"). Stage B, changes back into the app, needs the person's approval first. Without Todoist: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
 - One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.
 
@@ -65,7 +65,7 @@ Swipe a row to tick it, or to move it to tomorrow.
 - "What I chose" is the task picker in the app, and the "להציג בווידג'ט" switch in a task. A done task leaves, and the next chosen one moves up.
 - Automatic shows every open task of now: this week's, and those without a day. The most important come first, and each row shows its importance. The person asked that the widget is full as long as there are tasks.
 - The person wants to read the whole name of a task: small text on two lines, in the rows and on the Lock Screen.
-- Fewer tasks than rows: keep the row height and leave the rest empty. None: "הכול בוצע".
+- Fewer tasks than rows: keep the row height and leave the rest empty. None: "הכול בוצע". "What I chose" with nothing chosen says so.
 - Reload the widget's timeline after each change in the app, and add an entry at midnight.
 
 **Lock Screen across the whole width.** A widget there is at most half as wide as the screen, so "משימות במסך הנעילה" in the settings starts a Live Activity (`LockScreen`) with 4 tasks that can be ticked. iOS ends it after 8 hours. Opening the app starts it again. "להציג לבד כל בוקר" plans the next morning with ActivityKit (iOS 26), and each opening plans it anew. An automation in Shortcuts was tried in build 17 and dropped: the app did not appear there. A tick in a Home Screen widget does not reach it until the app opens.
@@ -75,13 +75,15 @@ Swipe a row to tick it, or to move it to tomorrow.
 **Importance.** 1 to 5, and 5 is the most important. The person's choice is saved. What counts is computed (`importance(on:)`): it rises by 1 from two days before the day, and by 2 on the day and after it, up to 5. Since build 15 every new task must have a choice. An older task without one counts as 3 and shows "?", and cannot be saved before one is chosen. The widget sorts by it unless Edit Widget says otherwise. In the app the order stays by day and time, then importance. A list can be sorted by date, by importance or by hand ("הסדר שלי", a sheet with drag handles). "הכול" in "רשימות" shows the open tasks of all lists, the most important first unless another order is chosen. There is one order by hand for all lists (`listOrder`), and each list shows its own part of it. An open task without a date and with a choice of 4 or 5 shows in the current week too ("חשוב, בלי תאריך").
 
 **Waiting for an answer.** `Waiting`, "מחכה לתשובה" (build 27): the person did their part and someone else has to answer. Set with the switch in a task or with a long press on a row. "ממי" and a day to check are optional.
-- Such a task leaves the days, the lists, the counts, the rings, every widget and the Lock Screen (`isAway(on:)`). It is in its own screen, which opens from a row in "השבוע" and in "רשימות". Search, export, backup and Todoist keep it. A widget with a free place says how many wait.
+- Such a task leaves the days, the lists, the counts, the rings and the Lock Screen (`isAway(on:)`). It is in its own screen, which opens from a row in "השבוע" and in "רשימות". Search, export, backup and Todoist keep it.
+- In the automatic Home Screen widget (medium and large, build 28) each one has a row with an hourglass, after the tasks of importance 4 and 5 and before 3 and less. It takes empty rows and those of 3 and less, never one of 4 or 5 (`WidgetContent.rows`). The importance is the one on the row, so a near day counts. In the order by date or by list these rows come last. They do not count in what is left. The other modes only say how many wait, in a free place.
 - On the day to check it comes back to today with "לבדוק אם ענו", and counts again. "מחר" then moves only the check.
 - "ענו לי" makes it regular, on the day it had. "עוד לא ענו" asks for a new day to check. "פניתי שוב" starts the count again and keeps the first day. "בוצע" on a repeating task removes the mark.
 - After 7 days (can be changed) it is orange and first. A day to check counts instead of that.
 - Its own reminder is quiet until "ענו לי". One notification a day (10:00, can be changed) names everything that waits, and on a day to check it is the same notification, never two. 14 days are planned ahead, each with its own numbers, so `Reminders` gives the tasks fewer of the 64 places.
 - The new fields are optional and the version of the file stays 1. Never write the number of days to Todoist, or it is sent anew every day.
-- Build 28 is planned: "הודעה לבדיקה" for an agent, who and since when in the regular message, and reading "מחכה לבנק לבדוק ב-10.1" in a pasted list.
+- "הודעה לבדיקה" (`AgentMessage.check`), for one task or all: asks an agent to look for the answer first, to prepare the next request without sending it, and to return lines that the app reads. The regular message says who and since when too.
+- A pasted line can end with "מחכה לתשובה מהבנק לבדוק ב-10.1" (`WaitingLine`). "מחכה לבנק" gives "בנק". On a task that is there already it keeps the first day.
 
 **Reminders.** A task with a time notifies at that time. A task with a day and no time does not, unless the person turns on the regular time in settings. Ask for permission at the first reminder, not at launch. A long press on a reminder offers "בוצע", "עוד שעה" (comes again, the task keeps its time) and "מחר".
 

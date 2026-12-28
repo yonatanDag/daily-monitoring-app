@@ -123,6 +123,7 @@ struct TaskRow: View {
             Button("ענו לי", systemImage: "envelope.open") { model.gotAnswer(task) }
             Button("עוד לא ענו", systemImage: "calendar") { model.sheet = .check(task.id) }
             Button("פניתי שוב", systemImage: "arrow.clockwise") { model.askedAgain(task) }
+            Button("הודעה לבדיקה", systemImage: "paperplane") { model.copyCheck([task]) }
             Button("בוצע", systemImage: "checkmark", action: toggle)
         }
     }

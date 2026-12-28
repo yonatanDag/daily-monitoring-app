@@ -20,8 +20,39 @@ struct WidgetContent {
     let title: String
     let tasks: [TaskItem]
     let doneCount: Int
-    /// How many wait for an answer. They are never among the tasks.
+    /// How many wait for an answer. They are never among the tasks, and never count as left.
     let waitingCount: Int
+
+    /// The ones that get rows of their own, in the automatic widget.
+    let waiting: [TaskItem]
+    /// The person has to choose tasks, and none is chosen.
+    let isNothingChosen: Bool
+    private let today: Day
+    private let order: Order
+
+    enum Row: Equatable, Identifiable {
+        case task(TaskItem), waiting(TaskItem)
+
+        var id: String {
+            switch self {
+            case .task(let task), .waiting(let task): task.id
+            }
+        }
+    }
+
+    /// What fits into this many rows. What waits takes empty rows and those of tasks with an importance of 3 and less,
+    /// and never one of a more important task.
+    func rows(_ count: Int) -> [Row] {
+        func isHigh(_ task: TaskItem) -> Bool { task.importance(on: today) >= Importance.high }
+        var shown = Array(tasks.prefix(count))
+        let waiting = waiting.prefix(count - shown.count { isHigh($0) })
+        while shown.count + waiting.count > count, let last = shown.lastIndex(where: { !isHigh($0) }) { shown.remove(at: last) }
+        var rows = shown.map(Row.task)
+        // By importance they come before the first of 3 and less. In another order they come last.
+        let place = order == .byImportance ? shown.firstIndex { !isHigh($0) } ?? shown.count : shown.count
+        rows.insert(contentsOf: waiting.map(Row.waiting), at: place)
+        return rows
+    }
 
     var left: Int { tasks.count }
     var total: Int { left + doneCount }
@@ -29,6 +60,8 @@ struct WidgetContent {
     var next: TaskItem? { tasks.first }
 
     init(data: AppData, today: Day, show: Show = .automatic, lists: Lists = .all, order: Order = .byDate) {
+        self.today = today
+        self.order = order
         let inLists = data.tasks.filter {
             switch lists {
             case .all: true
@@ -37,6 +70,9 @@ struct WidgetContent {
         }
         waitingCount = inLists.count { !$0.isDone && $0.isAway(on: today) }
         let show = show == .automatic && data.widgetMode == .chosen ? Show.chosen : show
+        let ids = Set(inLists.map(\.id))
+        waiting = show == .automatic ? data.waitingTasks(today: today).filter { ids.contains($0.id) } : []
+        isNothingChosen = show == .chosen && !inLists.contains { $0.widgetOrder != nil && !$0.isDone }
         var tasks: [TaskItem]
         switch show {
         case .automatic:

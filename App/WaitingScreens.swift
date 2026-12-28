@@ -20,6 +20,18 @@ struct WaitingScreen: View {
                 } footer: {
                     Text("המשימות האלה לא נספרות במה שנשאר לך. לחיצה ארוכה: \"ענו לי\", \"עוד לא ענו\" או \"פניתי שוב\".")
                 }
+                Section {
+                    Button { model.copyCheck(model.unanswered) } label: {
+                        Text("הודעה לבדיקה על כולן")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accent)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.card)
+                } footer: {
+                    Text("מעתיק הודעה לסוכן, שיבדוק אם כבר ענו ויכין תזכורת למי שלא.")
+                }
             }
         }
         .taskList()
@@ -101,20 +113,20 @@ struct CheckDayPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    chip("מחר", 1)
-                    chip("בעוד 3 ימים", 3)
-                    chip("בעוד שבוע", 7)
-                    Chip(text: other ?? "תאריך", isSelected: other != nil, fill: Color.control) {
-                        withAnimation(.snappy) {
-                            showsCalendar.toggle()
-                            if showsCalendar, day == nil { day = today + 1 }
-                        }
+            // Two lines, so that no choice is cut off.
+            HStack(spacing: 8) {
+                chip("מחר", 1)
+                chip("בעוד 3 ימים", 3)
+            }
+            HStack(spacing: 8) {
+                chip("בעוד שבוע", 7)
+                Chip(text: other ?? "תאריך", isSelected: other != nil, fill: Color.control) {
+                    withAnimation(.snappy) {
+                        showsCalendar.toggle()
+                        if showsCalendar, day == nil { day = today + 1 }
                     }
                 }
             }
-            .scrollIndicators(.hidden)
             if showsCalendar {
                 DatePicker("תאריך", selection: date, in: (today + 1).date()..., displayedComponents: .date)
                     .datePickerStyle(.graphical)

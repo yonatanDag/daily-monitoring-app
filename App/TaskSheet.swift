@@ -8,6 +8,7 @@ struct TaskSheet: View {
     @State private var showsTime = false
     @State private var showsCheck = false
     @State private var copied = false
+    @State private var copiedCheck = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @FocusState private var addsStep: Bool
@@ -116,7 +117,7 @@ struct TaskSheet: View {
                 ShareLink(item: agentText) { ValueRow(name: "שליחה לאפליקציה אחרת", value: "שיתוף") }
                     .buttonStyle(.plain)
             }
-            .onChange(of: draft) { copied = false }
+            .onChange(of: draft) { (copied, copiedCheck) = (false, false) }
 
             Button("מחיקת המשימה", role: .destructive) {
                 dismiss()
@@ -187,6 +188,14 @@ struct TaskSheet: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                 }
+                Button {
+                    UIPasteboard.general.string = AgentMessage.check([draft], data: model.data, today: model.today)
+                    copiedCheck = true
+                } label: {
+                    ValueRow(name: "הודעה לבדיקה", value: copiedCheck ? "הועתק" : "העתקה")
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.success, trigger: copiedCheck) { _, new in new }
             }
         }
     }

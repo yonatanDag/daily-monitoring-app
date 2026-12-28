@@ -134,6 +134,11 @@ final class AppModel {
         data.waitingTasks(today: today, keeping: justDone)
     }
 
+    /// Everything without an answer, first what came back to today to be checked.
+    var unanswered: [TaskItem] {
+        data.tasks.filter { $0.needsCheck(on: today) } + data.waitingTasks(today: today)
+    }
+
     func listName(_ id: String?) -> String {
         data.list(id)?.name ?? "כללי"
     }
@@ -296,6 +301,12 @@ final class AppModel {
     func askedAgain(_ task: TaskItem) {
         guard let before = data.task(task.id) else { return }
         if update({ [today] in $0.askedAgain(task.id, today: today) }) { show("הספירה התחילה מחדש", undoTo: before) }
+    }
+
+    /// Copies the message that asks an agent whether the answers came.
+    func copyCheck(_ tasks: [TaskItem]) {
+        UIPasteboard.general.string = AgentMessage.check(tasks, data: data, today: today)
+        toast = Toast(text: "ההודעה הועתקה. אפשר להדביק אצל הסוכן")
     }
 
     func delete(_ task: TaskItem) {
