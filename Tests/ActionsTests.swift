@@ -93,4 +93,26 @@ final class ActionsTests: XCTestCase {
         XCTAssertEqual(data.tasks.count, 1)
         XCTAssertNil(data.tasks[0].listID)
     }
+
+    func testReopeningAWeeklyTaskThatWasDoneLateKeepsItsWeekday() {
+        // Belongs to Sunday, done on Tuesday.
+        let sunday = today.weekStart
+        var data = data(.day(sunday), repeats: .weekly)
+        data.finish("a", today: sunday + 2)
+        XCTAssertEqual(data.tasks[0].schedule, .day(sunday + 7))
+        data.reopen("a", occurrence: sunday + 2)
+        XCTAssertEqual(data.tasks[0].schedule, .day(sunday + 2))
+        data.finish("a", today: sunday + 2)
+        XCTAssertEqual(data.tasks[0].schedule, .day(sunday + 7))
+    }
+
+    func testReopeningAnOldDateOfATaskThatIsDoneOpensIt() {
+        var data = data(.day(today), repeats: .daily)
+        data.finish("a", today: today)
+        data.tasks[0].repeats = nil
+        data.finish("a", today: today + 1)
+        data.reopen("a", occurrence: today)
+        XCTAssertFalse(data.tasks[0].isDone)
+        XCTAssertEqual(data.tasks[0].schedule, .day(today))
+    }
 }

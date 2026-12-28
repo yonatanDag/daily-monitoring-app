@@ -40,6 +40,7 @@ enum HebrewText {
 
     /// The short text at the end of a row. An open task from the past reads as now.
     static func when(_ task: TaskItem, today: Day) -> String? {
+        if task.needsCheck(on: today) { return "היום" }
         switch task.schedule {
         case .unplanned:
             return nil
@@ -56,6 +57,10 @@ enum HebrewText {
         count == 1 ? "נשארה 1" : "נשארו \(count)"
     }
 
+    static func waiting(_ count: Int) -> String {
+        count == 1 ? "אחת מחכה לתשובה" : "\(count) מחכות לתשובה"
+    }
+
     static func repeats(_ rule: RepeatRule?) -> String {
         switch rule {
         case nil: "לא חוזר"
@@ -68,7 +73,7 @@ enum HebrewText {
 extension TaskItem {
     /// True for a task of today with a time. Its time is shown in blue.
     func isNow(_ today: Day) -> Bool {
-        guard time != nil, let day = schedule.day else { return false }
+        guard waiting == nil, time != nil, let day = schedule.day else { return false }
         return day <= today
     }
 }

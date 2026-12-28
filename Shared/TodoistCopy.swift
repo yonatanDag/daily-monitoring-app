@@ -61,6 +61,18 @@ struct TodoistCopy: Codable, Equatable, Sendable {
             item.due = (max(start, today.weekStart) + 6).iso
             item.labels.append("במהלך_השבוע")
         }
+        if let waiting = task.waiting {
+            // Its own date is not a thing to do now, so Todoist must not show it as late.
+            item.due = waiting.checkOn?.iso
+            item.labels.removeAll { $0 == "במהלך_השבוע" }
+            item.labels.append("מחכה_לתשובה")
+            // The day and not the number of days, which would have to be sent anew every day.
+            var text = "מחכה לתשובה"
+            if let from = waiting.from { text += " מ: \(Self.short(from, 200))" }
+            text += ", מאז \(waiting.since.iso)"
+            if let again = waiting.askedAgain { text += ", פנייה נוספת \(again.iso)" }
+            item.description = [text, Self.short(task.note, 15_000)].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        }
         if let importance = task.importance {
             item.labels.append("חשיבות_\(importance)")
             item.priority = max(1, importance - 1)
@@ -317,6 +329,9 @@ struct TodoistCopy: Codable, Equatable, Sendable {
             self = TodoistCopy(project: projects.first { $0.name == Self.projectName }?.id, isUnsure: false, lastCopy: lastCopy)
         }
         guard let project else { return }
+        // A section that was deleted in Todoist is made again. Otherwise every new task of its list would be refused.
+        let existing = Set(remote.sections.filter { $0.project_id == project && $0.is_deleted != true && $0.is_archived != true }.map(\.id))
+        sections = sections.filter { existing.contains($0.value.remoteID) }
 
         for list in data.lists where sections[list.id] == nil {
             let known = Set(sections.values.map(\.remoteID))

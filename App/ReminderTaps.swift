@@ -30,6 +30,11 @@ final class ReminderTaps: NSObject, UNUserNotificationCenterDelegate {
             }
             return
         }
+        if WaitingNotice.isNotice(response.notification.request.identifier) {
+            Task { @MainActor in model.showWaiting() }
+            completionHandler()
+            return
+        }
         if let answer = Reminders.Answer(rawValue: response.actionIdentifier) {
             let id = response.notification.request.identifier
             // iOS may stop the app as soon as the handler is called, so the work comes first. It is called on the main thread.

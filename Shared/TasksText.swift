@@ -3,7 +3,7 @@ import Foundation
 /// All open tasks as a clear text with every detail, to paste into a chat. It only reads the tasks.
 enum TasksText {
     static func text(_ data: AppData, today: Day) -> String {
-        let tasks = data.openTasks(in: .all, order: .byDate, today: today)
+        let tasks = data.openTasks(in: .all, order: .byDate, today: today, withWaiting: true)
         // A task whose list is missing belongs to the general list, so no task is left out.
         let groups = ([nil] + data.lists).map { list in
             (name: list?.name ?? PastedTasks.generalList, tasks: tasks.filter { data.list($0.listID)?.id == list?.id })
@@ -31,6 +31,14 @@ enum TasksText {
         }
         if let rule = task.repeats { lines.append("   חזרה: \(HebrewText.repeats(rule))") }
         if let importance = task.importance { lines.append("   חשיבות: \(importance) מתוך 5") }
+        if let waiting = task.waiting {
+            var text = "   מחכה לתשובה"
+            if let from = waiting.from { text += " מ: \(from)" }
+            text += ", מאז \(HebrewText.dayAndMonth(waiting.since))"
+            if let again = waiting.askedAgain { text += ", פנייה נוספת ב-\(HebrewText.dayAndMonth(again))" }
+            if let check = waiting.checkOn { text += ", לבדוק שוב ב-\(HebrewText.dayAndMonth(check))" }
+            lines.append(text)
+        }
         let note = AgentMessage.clean(task.note).split(whereSeparator: \.isNewline)
         if note.count == 1 {
             lines.append("   פירוט: \(note[0])")

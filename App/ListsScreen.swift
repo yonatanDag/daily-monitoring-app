@@ -22,7 +22,12 @@ struct ListsScreen: View {
             .scrollDismissesKeyboard(.immediately)
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: AppModel.ListFilter.self) { ListScreen(lists: $0) }
+            .navigationDestination(for: AppModel.ListPage.self) { page in
+                switch page {
+                case .tasks(let lists): ListScreen(lists: lists)
+                case .waiting: WaitingScreen()
+                }
+            }
         }
         .sheet(item: $editor) { ListEditor(target: $0) }
         #if DEBUG
@@ -68,6 +73,9 @@ struct ListsScreen: View {
                 }
             }
         }
+        if !model.waitingTasks.isEmpty {
+            Section { WaitingLink() }
+        }
         Section {
             Button { editor = .new } label: {
                 Text("רשימה חדשה")
@@ -78,7 +86,7 @@ struct ListsScreen: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.card)
         }
-        if !model.openTasks.isEmpty {
+        if model.data.tasks.contains(where: { !$0.isDone }) {
             Section {
                 Button { model.sheet = .export } label: {
                     Label("ייצוא כל המשימות", systemImage: "square.and.arrow.up")
@@ -125,7 +133,7 @@ struct ListsScreen: View {
         _ lists: AppModel.ListFilter, _ name: String, count: Int, @ViewBuilder icon: () -> Icon
     ) -> some View {
         let symbol = ZStack { icon() }
-        return Button { model.listPath.append(lists) } label: {
+        return Button { model.listPath.append(.tasks(lists)) } label: {
             HStack(spacing: 14) {
                 symbol.frame(width: 34, height: 34).accessibilityHidden(true)
                 Text(name)
@@ -180,8 +188,15 @@ struct ListScreen: View {
         if case .only(let id) = lists { model.done(inList: id) } else { [] }
     }
 
+    private var emptyText: String {
+        let waiting = model.waitingTasks.count { lists == .all || lists == .only($0.listID) }
+        if waiting > 0 { return "אין משימות פתוחות. \(HebrewText.waiting(waiting))." }
+        return lists == .all ? "אין משימות פתוחות." : "הרשימה ריקה."
+    }
+
     var body: some View {
         let open = model.open(in: lists, order: order)
+        let waiting = model.waitingTasks.filter { lists == .all || lists == .only($0.listID) }
         List {
             if !open.isEmpty {
                 Section {
@@ -195,7 +210,7 @@ struct ListScreen: View {
             }
             if open.isEmpty && done.isEmpty {
                 PlainSection {
-                    Text(lists == .all ? "אין משימות פתוחות." : "הרשימה ריקה.")
+                    Text(emptyText)
                         .foregroundStyle(Color.secondText)
                         .frame(maxWidth: .infinity)
                         .plainRow(top: 40)
@@ -216,10 +231,10 @@ struct ListScreen: View {
                     Text("הסדר שלי").tag(ListOrder.mine)
                 }
                 Button("הודעה לסוכן", systemImage: "paperplane") {
-                    UIPasteboard.general.string = AgentMessage.text(for: open, data: model.data, today: model.today)
+                    UIPasteboard.general.string = AgentMessage.text(for: open + waiting, data: model.data, today: model.today)
                     model.toast = AppModel.Toast(text: "ההודעה הועתקה. אפשר להדביק אצל הסוכן")
                 }
-                .disabled(open.isEmpty)
+                .disabled(open.isEmpty && waiting.isEmpty)
                 if let list {
                     Button("שינוי שם וצבע", systemImage: "pencil") { editor = .existing(list) }
                     Button("מחיקת הרשימה", systemImage: "trash", role: .destructive) { asksToDelete = true }
@@ -439,6 +454,7 @@ struct SettingsScreen: View {
                     Text("משימה עם שעה מקבלת התראה בשעה שלה.")
                 }
                 .tint(Color.accent)
+                WaitingSettings()
                 Section {
                     NavigationLink("הוספת כמה משימות") { PasteTasksScreen { model.tab = .lists } }
                 } header: { SectionTitle(text: "משימות") } footer: {

@@ -6,7 +6,7 @@ import Foundation
 enum Demo {
     private static let screen = UserDefaults.standard.string(forKey: "demo")
 
-    static var showsWidgets: Bool { screen == "widgets" || screen == "lock" }
+    static var showsWidgets: Bool { ["widgets", "lock", "waitwidgets"].contains(screen) }
     static var showsLockScreen: Bool { screen == "lock" }
     static var searchText: String { screen == "search" ? "ספר" : "" }
     static var quickText: String { screen == "add" ? "להזמין שולחן מחר ב-10:00 חשיבות 4" : "" }
@@ -38,11 +38,14 @@ enum Demo {
         case "export": model.sheet = .export
         case "todoist": model.sheet = .todoist
         case "guide": model.sheet = .guide
-        case "list", "arrange": (model.tab, model.listPath) = (.lists, [.only("home")])
-        case "all": (model.tab, model.listPath) = (.lists, [.all])
+        case "list", "arrange": (model.tab, model.listPath) = (.lists, [.tasks(.only("home"))])
+        case "all": (model.tab, model.listPath) = (.lists, [.tasks(.all)])
         case "day": model.selectedDay = today - 2
         case "add": model.sheet = .add
         case "choose": model.sheet = .widget
+        case "waiting": (model.tab, model.listPath) = (.lists, [.waiting])
+        case "waittask": model.sheet = .task("roof")
+        case "check": model.sheet = .check("roof")
         case "task": model.sheet = .task("table")
         default: break
         }
@@ -78,13 +81,24 @@ enum Demo {
         ]
         if !allDone {
             data.tasks.append(task("tent", "לבדוק את האוהל", "trip", .unplanned))
+            var roof = task("roof", "לקבל הצעת מחיר לתיקון הגג", "home", .unplanned)
+            roof.waiting = Waiting(from: "הקבלן", since: today - 9)
+            var boiler = task("boiler", "לקבל אישור להחלפת הדוד", "home", .day(today - 3))
+            boiler.waiting = Waiting(from: "ועד הבית", since: today - 3)
+            var order = task("order", "לברר מתי מגיע הספר שהזמנתי", "books", .unplanned)
+            order.waiting = Waiting(from: "חנות הספרים", since: today - 2, checkOn: today + 3)
+            var cooler = task("cooler", "לקבוע מועד לתיקון המזגן", "home", .unplanned)
+            cooler.waiting = Waiting(from: "הטכנאי", since: today - 5, checkOn: today)
+            data.tasks += [roof, boiler, order, cooler]
         }
         if screen == "choose" {
             data.widgetMode = .chosen
             for id in ["table", "readme", "gift"] { data.setInWidget(id, true) }
         }
+        // Little to do, so that what waits has rows.
+        if screen == "waitwidgets" { data.tasks.removeAll { ["readme", "plants", "map", "seeds", "tent", "cooler"].contains($0.id) } }
         if screen == "settings" { data.regularTime = ClockTime(hour: 9, minute: 0) }
-        for (id, importance) in ["table": 4, "plants": 2, "readme": 5, "novel": 1, "map": 3, "boxes": 2, "seeds": 4, "tent": 4] {
+        for (id, importance) in ["table": 4, "plants": 2, "readme": 5, "novel": 1, "map": 3, "boxes": 2, "seeds": 4, "tent": 4, "roof": 4, "boiler": 3, "order": 2, "cooler": 3] {
             if let index = data.tasks.firstIndex(where: { $0.id == id }) { data.tasks[index].importance = importance }
         }
         data.tasks[0].note = "לשאול על מקום ליד החלון."

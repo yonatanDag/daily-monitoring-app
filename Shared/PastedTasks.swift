@@ -9,6 +9,8 @@ struct PastedTasks: Equatable {
         let schedule: Schedule
         let time: ClockTime?
         let importance: Int?
+        /// Who has to answer and when to check, when the line says that it waits.
+        var waiting: Waiting?
     }
 
     static let generalList = "כללי"
@@ -23,6 +25,18 @@ struct PastedTasks: Equatable {
                 let name = QuickText.clean(String(line.dropLast()))
                 if !name.isEmpty { list = name }
                 continue
+            }
+            if let waits = WaitingLine(line, today: today, now: now) {
+                let found = QuickText(waits.task, today: today, now: now)
+                if !found.title.isEmpty {
+                    let schedule = found.schedule ?? waits.rest.schedule ?? .unplanned
+                    lines.append(Line(
+                        title: found.title, list: list, schedule: schedule,
+                        // The day and the time can come from two places, and a time needs a day.
+                        time: schedule.day == nil ? nil : found.time ?? waits.rest.time, importance: found.importance ?? waits.rest.importance,
+                        waiting: Waiting(from: waits.from, since: today, checkOn: waits.checkOn)))
+                    continue
+                }
             }
             let found = QuickText(line, today: today, now: now)
             // A line such as "מחר" has nothing left for a name, so it stays as it is.
@@ -61,13 +75,20 @@ extension AppData {
                     reschedule(tasks[known].id, to: line.schedule)
                     if let time = line.time { tasks[known].time = time }
                 }
+                if let waiting = line.waiting {
+                    // A task that waits already keeps the day it started.
+                    var merged = tasks[known].waiting ?? waiting
+                    merged.from = waiting.from ?? merged.from
+                    merged.checkOn = waiting.checkOn ?? merged.checkOn
+                    tasks[known].waiting = merged
+                }
                 continue
             }
             let list = line.list.map { self.listID(named: $0) } ?? listID
             // Tasks sort by the moment they were written.
             tasks.append(TaskItem(
                 title: line.title, listID: list, schedule: line.schedule, time: line.time,
-                createdAt: date.addingTimeInterval(Double(index) / 1000), importance: line.importance ?? importance))
+                createdAt: date.addingTimeInterval(Double(index) / 1000), importance: line.importance ?? importance, waiting: line.waiting))
         }
     }
 
