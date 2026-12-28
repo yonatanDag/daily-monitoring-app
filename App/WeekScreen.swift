@@ -79,10 +79,19 @@ struct WeekScreen: View {
             dayContent(day, plan)
         } else if plan.open.isEmpty {
             closedContent(plan)
+            waitingContent(plan)
         } else {
             if byList { listContent(plan) } else { weekContent(plan) }
+            waitingContent(plan)
             moreFromLists(plan)
             doneContent(plan)
+        }
+    }
+
+    /// The way to what waits for an answer. It is not a part of the week, so it is one row.
+    @ViewBuilder private func waitingContent(_ plan: WeekPlan) -> some View {
+        if plan.start == model.today.weekStart, model.filter == .all, !model.waitingTasks.isEmpty {
+            Section { WaitingLink() }
         }
     }
 
@@ -90,7 +99,7 @@ struct WeekScreen: View {
     @ViewBuilder private func moreFromLists(_ plan: WeekPlan) -> some View {
         let shown = Set(plan.important.map(\.id))
         if plan.start >= model.today.weekStart, model.filter == .all,
-           model.openTasks.contains(where: { $0.schedule == .unplanned && !shown.contains($0.id) }) {
+           model.openTasks.contains(where: { $0.schedule == .unplanned && $0.waiting == nil && !shown.contains($0.id) }) {
             PlainSection {
                 button("בחירה מהרשימות", prominent: false) { model.sheet = .plan }
             }
@@ -189,7 +198,7 @@ struct WeekScreen: View {
                          title: "\(HebrewText.weekName(plan.start, today: model.today)) עוד ריק",
                          text: "הוסף משימה חדשה, או בחר מה לקדם מהרשימות שלך.")
                     .plainRow()
-                if model.data.tasks.contains(where: { !$0.isDone && $0.schedule == .unplanned }) {
+                if model.data.tasks.contains(where: { !$0.isDone && $0.schedule == .unplanned && $0.waiting == nil }) {
                     button("בחירה מהרשימות", prominent: true) { model.sheet = .plan }
                 }
             }
@@ -277,6 +286,8 @@ private struct DayStrip: View {
                     Circle().inset(by: 1.75).trim(from: 0, to: day.share)
                         .stroke(Color.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
+                        // Right to left turns the rotation around, and then the ring would start at the bottom.
+                        .environment(\.layoutDirection, .leftToRight)
                     Text("\(day.day.parts.day)")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(isToday ? Color.onAccent : Color.mainText)

@@ -3,6 +3,7 @@ import UIKit
 
 enum WidgetKind {
     static let tasks = "tasks"
+    static let renewal = "renewal"
 }
 
 /// Links from the widget into the app. They never leave the phone.
@@ -21,6 +22,11 @@ enum TaskLink {
     static let add = URL(string: "\(scheme)://add")
 
     static func isAdd(_ url: URL) -> Bool { url.scheme == scheme && url.host() == "add" }
+
+    /// Opens what waits for an answer.
+    static let waiting = URL(string: "\(scheme)://waiting")
+
+    static func isWaiting(_ url: URL) -> Bool { url.scheme == scheme && url.host() == "waiting" }
 
     static func taskID(_ url: URL) -> String? {
         guard url.scheme == scheme, url.host() == "task" else { return nil }
@@ -41,6 +47,9 @@ extension Color {
     static let accent = Color(light: 0x0B66E4, dark: 0x4AA3FF)
     static let onAccent = Color(light: 0xFFFFFF, dark: 0x00182F)
     static let delete = Color(light: 0xC4281C, dark: 0xFF7A70)
+
+    /// What waits long, and what came back to be checked.
+    static let waiting = Color(light: 0xB93A08, dark: 0xFF8A4C)
 
     fileprivate init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in

@@ -36,6 +36,26 @@ final class RenewalTests: XCTestCase {
         XCTAssertEqual(items?.last?.value, "hamesimot://renewed")
     }
 
+    func testTheCircleCountsDownToTheEnd() {
+        XCTAssertEqual(Renewal.countdown(end: today + 2, today: today), [today, today + 1, today + 2, today + 3])
+        XCTAssertEqual(Renewal.countdown(end: today - 3, today: today), [today])
+        XCTAssertEqual(Renewal.countdown(end: nil, today: today), [today])
+        // A paid account signs for a year.
+        XCTAssertEqual(Renewal.countdown(end: today + 365, today: today).count, 9)
+
+        XCTAssertEqual(Renewal.part(end: today + 7, today: today), 1)
+        XCTAssertEqual(Renewal.part(end: today, today: today), 0)
+        XCTAssertEqual(Renewal.part(end: today - 2, today: today), 0)
+        XCTAssertEqual(Renewal.part(end: today + 365, today: today), 1)
+    }
+
+    func testATapOnTheCircleRecordsNothing() throws {
+        let show = try XCTUnwrap(Renewal.show)
+        XCTAssertTrue(Renewal.isShow(show))
+        XCTAssertFalse(Renewal.isDone(show))
+        XCTAssertFalse(Renewal.isShow(try XCTUnwrap(Renewal.link)))
+    }
+
     func testIsNotTakenForATask() {
         let id = "renewal-\(today.iso)"
         XCTAssertTrue(Renewal.isRenewal(id))

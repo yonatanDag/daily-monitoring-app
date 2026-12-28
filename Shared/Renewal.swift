@@ -47,6 +47,35 @@ enum Renewal {
         return signedUntil(profile)
     }
 
+    // MARK: The circle on the Lock Screen
+
+    private static var shared: UserDefaults? { AppGroup.granted().flatMap { UserDefaults(suiteName: $0.identifier) } }
+    private static let endKey = "renewalEnd"
+
+    /// The widget cannot read what the app keeps for itself, so the app writes the last day for it.
+    static func share(end: Day?) {
+        shared?.set(end?.iso, forKey: endKey)
+    }
+
+    /// The last day as the widget knows it. The widget is signed together with the app,
+    /// so it knows about a new installation even before the app was opened.
+    static func sharedEnd() -> Day? {
+        [shared?.string(forKey: endKey).flatMap(Day.init(iso:)), installedUntil()].compactMap(\.self).max()
+    }
+
+    /// The days to prepare for the circle, up to the first one after the end.
+    /// Prepared ahead, because iOS may stop asking the widget once the signature is over.
+    static func countdown(end: Day?, today: Day) -> [Day] {
+        guard let end else { return [today] }
+        let last = min(max(end.number + 1 - today.number, 0), days + 1)
+        return (0...last).map { today + $0 }
+    }
+
+    /// How much of the ring is full.
+    static func part(end: Day, today: Day) -> Double {
+        min(max(Double(end.number - today.number) / Double(days), 0), 1)
+    }
+
     static func text(end: Day, today: Day) -> String {
         switch end.number - today.number {
         case ..<0: "לא נרשם חידוש"
@@ -61,6 +90,11 @@ enum Renewal {
     static let link = URL(string: "\(TaskLink.scheme)://\(doneAnswer)")
 
     static func isDone(_ url: URL) -> Bool { url.scheme == TaskLink.scheme && url.host() == doneAnswer }
+
+    /// Opens the settings and records nothing.
+    static let show = URL(string: "\(TaskLink.scheme)://renewal")
+
+    static func isShow(_ url: URL) -> Bool { url.scheme == TaskLink.scheme && url.host() == "renewal" }
 
     /// Runs the shortcut, which comes back to the app when it worked.
     static var run: URL? {
