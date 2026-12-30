@@ -26,6 +26,18 @@ struct WeekCard: View {
                 }
                 .foregroundStyle(Color.secondText)
             }
+        } else if model.todoist.waitingCount > 0 {
+            card(model.todoist.waitingCount == 1 ? "שינוי אחד מ-Todoist מחכה לאישור" : "\(model.todoist.waitingCount) שינויים מ-Todoist מחכים לאישור",
+                 "הם לא ייכנסו לאפליקציה בלי אישור שלך.") {
+                Button("לבדיקה") { model.sheet = .changes }
+            }
+        } else if model.todoist.unseen > 0 {
+            card(model.todoist.unseen == 1 ? "שינוי אחד הגיע מ-Todoist" : "\(model.todoist.unseen) שינויים הגיעו מ-Todoist",
+                 "אפשר לראות מה השתנה, ולבטל.") {
+                Button("מה השתנה") { model.sheet = .changes }
+                Button("הבנתי") { withAnimation(.snappy) { model.todoist.markSeen() } }
+                    .foregroundStyle(Color.secondText)
+            }
         } else if BackupReminder.isDue(last: lastBackup, snoozed: snoozed, today: model.today) {
             card(Day(iso: lastBackup) == nil ? "עוד לא נשמר גיבוי" : "עבר שבוע מהגיבוי האחרון",
                  problem ?? "המשימות נשמרות רק בטלפון.") {

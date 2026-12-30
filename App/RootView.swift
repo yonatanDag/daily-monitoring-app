@@ -39,6 +39,7 @@ struct RootView: View {
             case .guide: NavigationStack { GuideScreen() }
             case .export: NavigationStack { ExportScreen() }
             case .todoist: NavigationStack { TodoistScreen() }
+            case .changes: NavigationStack { OutsideChangesScreen(isPushed: false) }
             case .paste: NavigationStack { PasteTasksScreen(isPushed: false) { model.sheet = nil } }
             }
         }
@@ -49,6 +50,7 @@ struct RootView: View {
                 if scenePhase == .background {
                     model.backUp()
                     model.todoist.start()
+                    BackgroundRefresh.plan(model)
                 }
                 return
             }
@@ -59,7 +61,7 @@ struct RootView: View {
             guard !Task.isCancelled else { return }
             model.reload()
             model.backUp()
-            model.todoist.start()
+            model.todoist.start(reads: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             model.reload()

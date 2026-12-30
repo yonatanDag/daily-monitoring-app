@@ -2,11 +2,11 @@ import Foundation
 import UserNotifications
 
 /// With a free Apple account the app opens for 7 days after each signing.
-/// AltStore can renew it without changing the app itself, so the app cannot see a renewal: it has to be told.
+/// It is renewed by installing it again from the computer with iloader. The new signature has the new day in it.
+/// A renewal that leaves the app as it is, as AltStore does it, cannot be seen, so the person can also record one.
 enum Renewal {
     static let days = 7
-    /// The name that the person gives the shortcut on the phone.
-    static let shortcut = "חידוש המשימות"
+    static let how = "מחברים את הטלפון למחשב בכבל, פותחים את iloader עם אותו חשבון Apple, לוחצים Import IPA ובוחרים את קובץ הגרסה האחרונה."
     static let time = ClockTime(hour: 19, minute: 0)!
     /// The answer under the notification.
     static let doneAnswer = "renewed"
@@ -96,19 +96,6 @@ enum Renewal {
 
     static func isShow(_ url: URL) -> Bool { url.scheme == TaskLink.scheme && url.host() == "renewal" }
 
-    /// Runs the shortcut, which comes back to the app when it worked.
-    static var run: URL? {
-        var parts = URLComponents()
-        parts.scheme = "shortcuts"
-        parts.host = "x-callback-url"
-        parts.path = "/run-shortcut"
-        parts.queryItems = [
-            URLQueryItem(name: "name", value: shortcut),
-            URLQueryItem(name: "x-success", value: link?.absoluteString),
-        ]
-        return parts.url
-    }
-
     // MARK: Notifications
 
     static var answers: UNNotificationCategory {
@@ -134,7 +121,7 @@ enum Renewal {
         for day in wanted where !waiting.contains(prefix + day.iso) {
             let content = UNMutableNotificationContent()
             content.title = "חידוש האפליקציה: \(text(end: end, today: day))"
-            content.body = "בבית, כשהמחשב דלוק והטלפון באותו Wi-Fi: הגדרות, \"חידוש עכשיו\"."
+            content.body = how
             content.sound = .default
             content.categoryIdentifier = category
             let when = Reminders.trigger(Reminder(taskID: "", title: "", list: "", day: day, time: time))
