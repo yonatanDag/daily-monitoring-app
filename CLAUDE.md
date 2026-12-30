@@ -46,6 +46,11 @@ If a picture and this file disagree, the picture wins for looks and this file wi
 - The round toggle at the top switches between by day and by list, and is remembered.
 
 **Done.** Tapping the circle ticks at once, with a light haptic and an undo. A repeating task moves to its next date.
+A repeating task counts each date for itself (build 30, `Shared/PassedDays.swift`). When a new date comes the task goes on to it (`roll`), and the earlier one goes into `missed`:
+- Yesterday's shows in "היום" with "מאתמול" until the next midnight, and is not counted there. Older ones, up to 7 days back, show when their day is tapped in the strip. Such a row can only be ticked.
+- A tick is recorded on the date it was for, and leaves today and the next date alone. Undoing a passed day opens only that day. A weekly task stays in "היום" until it is ticked or its next date comes.
+- The widgets and the Lock Screen show only the current date (the person chose this). "בוצע" on yesterday's reminder counts for yesterday.
+- Todoist has one date for a task, so passed days are ticked only on the phone. A tick there counts for the date that Todoist showed.
 Swipe a row to tick it, or to move it to tomorrow.
 
 **Quick add.** Text is read as it is typed: "להתקשר לרופא מחר ב-10:00" gives a title, a day and a time. Words to know: היום, מחר, מחרתיים, ביום ראשון to ביום שישי, בשבת, השבוע, בשבוע הבא, and a time after ב. The detected part turns blue, and the chip under it shows the result, so a wrong guess is easy to fix.

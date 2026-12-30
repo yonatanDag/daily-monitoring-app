@@ -63,7 +63,10 @@ extension TodoistCopy {
             } else if !known.isDone, !task.isDone {
                 if let date = completed[known.remoteID] ?? (other == nil ? nil : .now) {
                     var one = Incoming(key: task.id, state: .done, item: known, completedAt: date)
-                    if task.repeats != nil, let day = task.schedule.day, day > today { one.reason = .early }
+                    // A tick for a day that passed is not early, also when the phone is already at a later date.
+                    if task.repeats != nil, let day = task.schedule.day, day > today, (Facts(known).when.day ?? day) >= day {
+                        one.reason = .early
+                    }
                     found.append(one)
                 } else {
                     found.append(Incoming(key: task.id, state: .gone, item: known, reason: .deleted))
@@ -114,6 +117,8 @@ extension TodoistCopy {
             guard let index, let known = items[key] else { break }
             if data.tasks[index].repeats != nil {
                 // It was done for the date that Todoist knew. If the phone is at another one, that one is still open.
+                let facts = Facts(known)
+                if facts.waiting == nil, let day = facts.when.day, data.finish(key, today: today, expected: .day(day)) { break }
                 guard item(for: data.tasks[index], in: data, today: today).due == known.due else { break }
                 data.finish(key, today: today)
             } else {
@@ -161,7 +166,9 @@ extension TodoistCopy {
         if known.isDone, data.tasks[index].isDone { data.reopen(incoming.key) }
         let old = Facts(known), new = Facts(incoming.item)
         let task = data.tasks[index]
-        let mine = Facts(item(for: task, in: data, today: today))
+        var mine = Facts(item(for: task, in: data, today: today))
+        // At midnight a repeating task goes on to its new date by itself. The person did not change it.
+        if let day = old.when.day, task.missed?.contains(day) == true, let now = task.schedule.day, now <= today { mine.when.day = day }
         /// True when it changed in Todoist and not on the phone.
         func isTaken<T: Equatable>(_ part: KeyPath<Facts, T>) -> Bool {
             new[keyPath: part] != old[keyPath: part] && mine[keyPath: part] == old[keyPath: part]
@@ -249,7 +256,9 @@ extension TodoistCopy {
                 task.repeatsFrom = nil
                 task.schedule = day.map { isWeek ? .week($0.weekStart) : .day($0) } ?? .unplanned
                 task.time = task.schedule.day == nil ? nil : time
-                task.repeats = task.schedule.day == nil ? nil : repeats
+                let rule = task.schedule.day == nil ? nil : repeats
+                if rule != task.repeats { task.missed = nil }
+                task.repeats = rule
             }
         }
 
@@ -370,7 +379,7 @@ struct OutsideChange: Codable, Equatable, Identifiable, Sendable {
         guard let before else { return .added }
         guard let after else { return .deleted }
         if before.isDone != after.isDone { return after.isDone ? .done : .reopened }
-        return after.log.count > before.log.count ? .done : .edited
+        return Set(after.log).isSubset(of: before.log) ? .edited : .done
     }
 
     var name: String {
@@ -393,6 +402,9 @@ struct OutsideChange: Codable, Equatable, Identifiable, Sendable {
         if old.title != after.title { lines.append("השם הקודם: \(old.title)") }
         if old.schedule != after.schedule || old.time != after.time {
             lines.append(before == nil ? "מועד: \(when(after))" : "מועד: \(when(old)), עכשיו \(when(after))")
+        }
+        if before != nil, old.schedule == after.schedule {
+            lines += Set(after.log).subtracting(old.log).sorted().map { "סומן על: \(AgentMessage.date($0))" }
         }
         if old.repeats != after.repeats { lines.append("חזרה: \(HebrewText.repeats(after.repeats))") }
         if before == nil || old.listID != after.listID { lines.append("רשימה: \(list(after))") }
@@ -427,7 +439,8 @@ struct OutsideChange: Codable, Equatable, Identifiable, Sendable {
         back(\.steps)
         // These belong together: half of them would make a date without its rule.
         let task = data.tasks[index]
-        if (task.schedule, task.time, task.repeats, task.isDone, task.log) == (after.schedule, after.time, after.repeats, after.isDone, after.log) {
+        if (task.schedule, task.time, task.repeats, task.isDone, task.log, task.missed)
+            == (after.schedule, after.time, after.repeats, after.isDone, after.log, after.missed) {
             back(\.schedule)
             back(\.time)
             back(\.repeats)
@@ -435,6 +448,8 @@ struct OutsideChange: Codable, Equatable, Identifiable, Sendable {
             back(\.isDone)
             back(\.doneOn)
             back(\.log)
+            back(\.missed)
+            back(\.earlierSteps)
         }
     }
 

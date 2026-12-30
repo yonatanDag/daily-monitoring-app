@@ -42,6 +42,8 @@ struct TaskRow: View {
     var trailing: String?
     var isDone: Bool?
     var minHeight = 54.0
+    /// A passed day of a repeating task. It can only be ticked, and the task itself is at a later date.
+    var isMissed = false
     var onToggle: (() -> Void)?
     @Environment(AppModel.self) private var model
     @State private var taps = 0
@@ -83,7 +85,7 @@ struct TaskRow: View {
                     } else if let trailing {
                         Text(trailing)
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(!done && task.isNow(model.today) ? Color.accent : Color.secondText)
+                            .foregroundStyle(!done && !isMissed && task.isNow(model.today) ? Color.accent : Color.secondText)
                             .lineLimit(1)
                             .layoutPriority(1)
                     }
@@ -106,7 +108,7 @@ struct TaskRow: View {
                 .tint(Color.accent)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if !done, !isAway {
+            if !done, !isAway, !isMissed {
                 Button("מחר", systemImage: "calendar") { model.moveToTomorrow(task) }
                     .tint(Color.secondText)
             }
@@ -115,7 +117,9 @@ struct TaskRow: View {
     }
 
     @ViewBuilder private var menu: some View {
-        if task.waiting == nil {
+        if isMissed {
+            Button("בוצע", systemImage: "checkmark", action: toggle)
+        } else if task.waiting == nil {
             Button("בוצע", systemImage: "checkmark", action: toggle)
             Button("מחכה לתשובה", systemImage: "hourglass") { model.startWaiting(task) }
             Button("מחר", systemImage: "calendar") { model.moveToTomorrow(task) }

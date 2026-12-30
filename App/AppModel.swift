@@ -195,7 +195,9 @@ final class AppModel {
         }
         do {
             // Most openings change nothing, and then nothing has to be drawn again.
-            let saved = try store.load()
+            var saved = try store.load()
+            // After midnight a repeating task goes on, and its passed day can still be ticked.
+            if saved.rolled(to: today) != saved { saved = try store.update { [today] in $0.roll(to: today) } }
             if saved != data { data = saved }
             problem = nil
             syncReminders(asks: false)
@@ -259,7 +261,9 @@ final class AppModel {
             return
         }
         justDone.insert(task.id)
-        guard update({ [today] in $0.finish(task.id, today: today) }) else {
+        // The date on the screen, also when midnight passed since it was drawn.
+        let expected = before.repeats == nil ? nil : before.schedule
+        guard update({ [today] in $0.finish(task.id, today: today, expected: expected) }) else {
             justDone.remove(task.id)
             return
         }
@@ -270,8 +274,22 @@ final class AppModel {
         }
     }
 
+    /// Ticks a passed day of a repeating task. The one of today stays open.
+    func finish(_ task: TaskItem, missed day: Day) {
+        guard let before = data.task(task.id) else { return }
+        guard update({ [today] in $0.finish(task.id, today: today, expected: .day(day)) }) else { return }
+        show("בוצע, נרשם על \(day == today - 1 ? "אתמול" : HebrewText.dayAndMonth(day))", undoTo: before)
+    }
+
     func reopen(_ entry: WeekPlan.DoneEntry) {
-        update { $0.reopen(entry.task.id, occurrence: entry.isOccurrence ? entry.day : nil) }
+        guard let before = data.task(entry.task.id) else { return }
+        guard entry.isOccurrence else {
+            update { $0.reopen(entry.task.id) }
+            return
+        }
+        if update({ [today] in $0.reopen(entry.task.id, occurrence: entry.day, today: today) }) {
+            show("הסימון בוטל", undoTo: before)
+        }
     }
 
     func moveToTomorrow(_ task: TaskItem) {
@@ -451,9 +469,15 @@ final class AppModel {
     /// An answer to a reminder without opening the app. Returns after everything is saved and planned.
     func answer(_ answer: Reminders.Answer, to reminderID: String) async {
         reload()
-        guard let id = Reminders.taskID(reminderID), !Reminders.isOver(reminderID, data) else { return }
+        guard let id = Reminders.taskID(reminderID), !Reminders.isOver(reminderID, data, today: today) else { return }
+        // A reminder of yesterday speaks of yesterday.
+        let missed = Reminders.day(reminderID).flatMap { day in
+            data.task(id)?.missedDays(on: today).contains(day) == true ? day : nil
+        }
         switch answer {
-        case .done: update { [today] in $0.finish(id, today: today) }
+        case .done: update { [today] in $0.finish(id, today: today, expected: missed.map { .day($0) }) }
+        // The day after yesterday is today, and the task is there already.
+        case .tomorrow where missed != nil: break
         case .tomorrow: update { [today] in $0.moveToTomorrow(id, today: today) }
         case .later: await Reminders.repeatLater(reminderID, data)
         }

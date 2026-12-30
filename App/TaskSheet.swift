@@ -367,7 +367,11 @@ struct TaskSheet: View {
             }
             if new.importance != old.importance { data.tasks[index].importance = new.importance }
             if new.time != old.time { data.tasks[index].time = new.time }
-            if new.repeats != old.repeats { data.tasks[index].repeats = new.repeats }
+            if new.repeats != old.repeats {
+                data.tasks[index].repeats = new.repeats
+                // The passed days belong to the old rule.
+                data.tasks[index].missed = nil
+            }
             if new.waiting != old.waiting { data.tasks[index].waiting = new.waiting }
             if new.steps != old.steps { data.tasks[index].steps = new.steps }
             if new.widgetOrder != old.widgetOrder { data.setInWidget(old.id, new.widgetOrder != nil) }

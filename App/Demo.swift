@@ -42,6 +42,7 @@ enum Demo {
         case "list", "arrange": (model.tab, model.listPath) = (.lists, [.tasks(.only("home"))])
         case "all": (model.tab, model.listPath) = (.lists, [.tasks(.all)])
         case "day": model.selectedDay = today - 2
+        case "missed": model.selectedDay = today - 3
         case "add": model.sheet = .add
         case "choose": model.sheet = .widget
         case "waiting": (model.tab, model.listPath) = (.lists, [.waiting])
@@ -123,6 +124,11 @@ enum Demo {
         }
         // Little to do, so that what waits has rows.
         if screen == "waitwidgets" { data.tasks.removeAll { ["readme", "plants", "map", "seeds", "tent", "cooler"].contains($0.id) } }
+        if ["yesterday", "missed"].contains(screen) {
+            var stretch = task("stretch", "מתיחות בבוקר", nil, .day(today - 3))
+            (stretch.repeats, stretch.importance, stretch.log) = (.daily, 3, [today - 2])
+            data.tasks.append(stretch)
+        }
         if screen == "settings" { data.regularTime = ClockTime(hour: 9, minute: 0) }
         for (id, importance) in ["table": 4, "plants": 2, "readme": 5, "novel": 1, "map": 3, "boxes": 2, "seeds": 4, "tent": 4, "roof": 4, "boiler": 3, "order": 2, "cooler": 3] {
             if let index = data.tasks.firstIndex(where: { $0.id == id }) { data.tasks[index].importance = importance }

@@ -62,6 +62,8 @@ struct WidgetContent {
     init(data: AppData, today: Day, show: Show = .automatic, lists: Lists = .all, order: Order = .byDate) {
         self.today = today
         self.order = order
+        // The file may be from before midnight. A tick then belongs to the date that is shown.
+        let data = data.rolled(to: today)
         let inLists = data.tasks.filter {
             switch lists {
             case .all: true

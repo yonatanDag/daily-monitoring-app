@@ -79,7 +79,7 @@ enum Reminders {
         for request in await center.pendingNotificationRequests() {
             if Renewal.isRenewal(request.identifier) { continue }
             // One that was put off by an hour is not in the plan, and stays as long as its task is open.
-            if request.identifier.hasSuffix("|" + again), !isOver(request.identifier, data), data.remindersOff != true { continue }
+            if request.identifier.hasSuffix("|" + again), !isOver(request.identifier, data, today: today), data.remindersOff != true { continue }
             if let stamp = wantedStamps[request.identifier], stamp == request.content.userInfo["stamp"] as? String {
                 waiting.insert(request.identifier)
             } else {
@@ -90,7 +90,7 @@ enum Reminders {
 
         let shown = await center.deliveredNotifications().map(\.request.identifier)
         center.removeDeliveredNotifications(withIdentifiers: shown.filter {
-            WaitingNotice.isNotice($0) ? WaitingNotice.isOver($0, data, today: today) : isOver($0, data)
+            WaitingNotice.isNotice($0) ? WaitingNotice.isOver($0, data, today: today) : isOver($0, data, today: today)
         })
 
         var status = await center.notificationSettings().authorizationStatus
@@ -110,12 +110,19 @@ enum Reminders {
         return true
     }
 
+    /// The day that a reminder speaks of.
+    static func day(_ id: String) -> Day? {
+        let parts = id.split(separator: "|")
+        return parts.count >= 2 ? Day(iso: String(parts[1])) : nil
+    }
+
     /// True when a notification on the screen speaks of a task that is done, deleted, moved to a later day or waits for an answer.
-    static func isOver(_ id: String, _ data: AppData) -> Bool {
+    /// The one of yesterday stays while its day can be ticked.
+    static func isOver(_ id: String, _ data: AppData, today: Day = Day(.now)) -> Bool {
         let parts = id.split(separator: "|")
         guard parts.count >= 2, let day = Day(iso: String(parts[1])) else { return false }
         guard let task = data.task(String(parts[0])), !task.isDone, task.waiting == nil, let planned = task.schedule.day else { return true }
-        return planned > day
+        return planned > day && !(day >= today - 1 && task.missedDays(on: today).contains(day))
     }
 
     static func taskID(_ id: String) -> String? {

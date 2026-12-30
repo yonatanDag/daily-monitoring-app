@@ -87,6 +87,10 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     var listOrder: Int?
     /// Set while the task depends on an answer of someone else. Optional, so older files can still be read.
     var waiting: Waiting?
+    /// The days of a repeating task that passed without a tick. Optional, so older files can still be read.
+    var missed: [Day]?
+    /// The steps that were ticked when its date passed. A tick for that date opens them again.
+    var earlierSteps: [String]?
 }
 
 enum WidgetMode: String, Codable, Sendable {
