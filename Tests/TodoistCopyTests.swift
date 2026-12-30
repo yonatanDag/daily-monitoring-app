@@ -122,7 +122,7 @@ final class TodoistCopyTests: XCTestCase {
         data.finish("a", today: today)
         XCTAssertEqual(send(data, &copy, &server), ["item_complete"])
         XCTAssertEqual(server.done.count, 2)
-        data.reopen("a")
+        data.reopen("a", today: today)
         XCTAssertEqual(send(data, &copy, &server), ["item_uncomplete", "item_uncomplete"])
         XCTAssertEqual(server.done, [])
         // A done task that is deleted on the phone stays in the history of Todoist.

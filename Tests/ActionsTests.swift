@@ -14,7 +14,7 @@ final class ActionsTests: XCTestCase {
         XCTAssertTrue(data.tasks[0].isDone)
         XCTAssertEqual(data.tasks[0].doneOn, today)
         XCTAssertFalse(data.finish("a", today: today))
-        data.reopen("a")
+        data.reopen("a", today: today)
         XCTAssertFalse(data.tasks[0].isDone)
         XCTAssertNil(data.tasks[0].doneOn)
     }

@@ -72,12 +72,9 @@ final class ListOrderTests: XCTestCase {
         let data = AppData(tasks: tasks, lists: [TaskList(id: "x", name: "x", color: 0)])
         let start = Date.now
         let copy = try TaskStore.decode(try TaskStore.encode(data))
-        let read = Date.now.timeIntervalSince(start)
         XCTAssertEqual(WeekPlan(tasks: copy.tasks, week: today, today: today).left, 200)
         XCTAssertEqual(copy.openTasks(in: .all, order: .byImportance, today: today).count, 200)
         XCTAssertEqual(copy.search("משימה 299").count, 13)
-        let all = Date.now.timeIntervalSince(start)
-        print("TIMES read \(read), all \(all)")
-        XCTAssertLessThan(all, 3)
+        XCTAssertLessThan(Date.now.timeIntervalSince(start), 3)
     }
 }

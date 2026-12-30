@@ -108,7 +108,12 @@ final class AppModel {
         backupWork = Task { [data, today] in
             // iCloud Drive can be slow, so not on the main thread.
             let error = await Task.detached { () -> String? in
-                do { try AutoBackup.save(data, on: today); return nil } catch { return error.localizedDescription }
+                do {
+                    try AutoBackup.save(data, on: today)
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
             }.value
             self.backupProblem = error
             if error == nil {
@@ -147,9 +152,7 @@ final class AppModel {
         data.tasks.filter { $0.needsCheck(on: today) } + data.waitingTasks(today: today)
     }
 
-    func listName(_ id: String?) -> String {
-        data.list(id)?.name ?? "כללי"
-    }
+    func listName(_ id: String?) -> String { data.listName(id) }
 
     func open(in lists: ListFilter, order: ListOrder = .byDate) -> [TaskItem] {
         data.openTasks(in: lists, order: order, today: today, keeping: justDone)
@@ -257,7 +260,7 @@ final class AppModel {
         guard let before = data.task(task.id) else { return }
         guard !before.isDone else {
             justDone.remove(task.id)
-            update { $0.reopen(task.id) }
+            update { [today] in $0.reopen(task.id, today: today) }
             return
         }
         justDone.insert(task.id)
@@ -284,7 +287,7 @@ final class AppModel {
     func reopen(_ entry: WeekPlan.DoneEntry) {
         guard let before = data.task(entry.task.id) else { return }
         guard entry.isOccurrence else {
-            update { $0.reopen(entry.task.id) }
+            update { [today] in $0.reopen(entry.task.id, today: today) }
             return
         }
         if update({ [today] in $0.reopen(entry.task.id, occurrence: entry.day, today: today) }) {
@@ -332,7 +335,11 @@ final class AppModel {
 
     /// Copies the message that asks an agent whether the answers came.
     func copyCheck(_ tasks: [TaskItem]) {
-        UIPasteboard.general.string = AgentMessage.check(tasks, data: data, today: today)
+        copyForAgent(AgentMessage.check(tasks, data: data, today: today))
+    }
+
+    func copyForAgent(_ message: String) {
+        UIPasteboard.general.string = message
         toast = Toast(text: "ההודעה הועתקה. אפשר להדביק אצל הסוכן")
     }
 
@@ -382,7 +389,11 @@ final class AppModel {
                 if self?.update({ $0 = old }) == true { self?.todoist.restored(old) }
             }
         }
-        guard save({ try store.replace(with: backup); return backup }) else { return false }
+        let isSaved = save {
+            try store.replace(with: backup)
+            return backup
+        }
+        guard isSaved else { return false }
         todoist.restored(backup)
         listPath = []
         toast = Toast(text: "הגיבוי שוחזר", undo: undo)
@@ -448,9 +459,6 @@ final class AppModel {
             (tab, filter, sheet) = (.week, .all, .add)
         } else if TaskLink.isWaiting(url) {
             showWaiting()
-        } else if Renewal.isDone(url) {
-            // The old shortcut comes here. It renews only a copy of AltStore, so nothing is recorded.
-            showRenewal()
         } else if Renewal.isShow(url) {
             showRenewal()
         }

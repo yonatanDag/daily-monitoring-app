@@ -108,6 +108,9 @@ enum WidgetLook: String, Codable, Sendable {
 }
 
 struct TaskList: Codable, Hashable, Identifiable, Sendable {
+    /// The name of the list of tasks that have no list. It is not saved.
+    static let general = "כללי"
+
     var id = UUID().uuidString
     var name: String
     /// A place in the palette of seven list colors.
@@ -143,4 +146,7 @@ struct AppData: Codable, Equatable, Sendable {
     func list(_ id: String?) -> TaskList? {
         lists.first { $0.id == id }
     }
+
+    /// A task whose list is missing belongs to the general list.
+    func listName(_ id: String?) -> String { list(id)?.name ?? TaskList.general }
 }

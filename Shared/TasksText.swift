@@ -6,7 +6,7 @@ enum TasksText {
         let tasks = data.openTasks(in: .all, order: .byDate, today: today, withWaiting: true)
         // A task whose list is missing belongs to the general list, so no task is left out.
         let groups = ([nil] + data.lists).map { list in
-            (name: list?.name ?? PastedTasks.generalList, tasks: tasks.filter { data.list($0.listID)?.id == list?.id })
+            (name: list?.name ?? TaskList.general, tasks: tasks.filter { data.list($0.listID)?.id == list?.id })
         }
         let count = tasks.count == 1 ? "משימה פתוחה אחת" : "\(tasks.count) משימות פתוחות"
         var parts = ["המשימות שלי, נכון ל\(AgentMessage.date(today)) \(today.parts.year)\n\(count)"]

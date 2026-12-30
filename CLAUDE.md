@@ -6,7 +6,7 @@ Answer the person in the language they write in. The app's own text is Hebrew.
 
 ## Where things stand
 
-- Milestones 0 to 3 are built. The person tested builds 9, 12, 13, 15 to 17 and 23 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore, the message for an agent, and renewing with a shortcut all work. Their real tasks are in the app since build 12, so never risk the saved data.
+- Milestones 0 to 3 are built. The person tested the builds up to 28 on the phone: sharing data between app and widget, ticking, swiping, reminders, the large widget, Edit Widget, pasting a list, backup and restore and the message for an agent all work. Their real tasks are in the app since build 12, so never risk the saved data.
 - Installing: free Apple account. AltStore Classic until build 23. Its login to Apple stopped working in December 2026, so build 27 was installed over it with iloader on Windows ("Import IPA", phone on a cable), and the tasks stayed. The app must be renewed every 7 days, now by installing again the same way with the same Apple account. 
 - Todoist sync was planned as milestone 4 and dropped. It came back in December 2026 because the person's agent works with Todoist: build 26 has stage A, a copy one way, and build 29 has stage B, changes back into the app, which the person approved on 30 December 2026 (see "Todoist"). Without Todoist: paste many tasks as text, back up to a file, and copy a task as a message for an agent.
 - One change at a time. Each one ends with an installable build and a short list of what to try on the phone. Write that list in Hebrew, with the exact labels of the app.
@@ -17,7 +17,7 @@ If a picture and this file disagree, the picture wins for looks and this file wi
 
 ## Builds
 
-- There is no local compiler. Every push to `main` runs `.github/workflows/build.yml`: the job `test` (unit tests, screenshots) and the job `ipa` (the app for the phone, artifact `Tasks-build<number>`). Both take 15 to 45 minutes on Intel Macs, because arm runners were often not available. Commits that only change `.md` files do not build.
+- There is no Mac at hand, so only the build on GitHub compiles the screens. Every push to `main` runs `.github/workflows/build.yml`: the job `test` (unit tests, screenshots) and the job `ipa` (the app for the phone, artifact `Tasks-build<number>`). Both take 15 to 45 minutes on Intel Macs, because arm runners were often not available. Commits that only change `.md` files do not build.
 - Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every build that the person will install.
 - Unsigned builds carry no entitlements by themselves, so `scripts/package-ipa.sh` signs ad hoc with the App Group. AltStore changes the group's name, so `Shared/AppGroup.swift` reads the group that was really granted.
 - `CFBundleDisplayName` stays in English letters: AltStore sends it to Apple, which refuses Hebrew. The Hebrew name comes from `he.lproj/InfoPlist.strings`.
@@ -35,8 +35,18 @@ If a picture and this file disagree, the picture wins for looks and this file wi
 
 ## Structure
 
-- `App/` screens. `Widget/` widgets and intents. `Shared/` model, storage, week rules, reminders, text parsing, colors. `WidgetViews/` the views and the intent that both targets use.
-- Widget and app use the same code in `Shared/` for "which tasks are in this week". Do not write that rule twice.
+- `App/` screens, one file for each. `AppModel` is the only way for a screen to change the tasks. `Parts.swift` and `SheetParts.swift` hold what several screens use.
+- `Widget/` widgets and their settings. `WidgetViews/` the views and the intents that both targets use.
+- `Shared/` model, storage, rules and text parsing, without screens. `Actions.swift` has every change with a rule behind it.
+- Widget and app use the same code in `Shared/` for "which tasks are in this week" (`WeekPlan`). Do not write that rule twice.
+
+**Conventions.**
+- One subject in a file, and the file is named after it. A part that a second screen needs moves to `Parts.swift` instead of being copied.
+- 4 spaces, lines up to about 150 characters, no `;`. Names of the Todoist API keep their form (`temp_id`), because they are sent as they are.
+- Comments are short, in simple English, and say why. Text for the person is Hebrew.
+- A new saved field is optional, and the version of the file stays 1, so older files and backups still open.
+- `today` is always passed in, never read inside a rule, so tests can choose the day.
+- `scripts/test-linux.sh` runs the tests of `Shared` on Linux with Docker, in about a minute. Run it before every push. It does not compile the screens.
 
 ## Behavior
 

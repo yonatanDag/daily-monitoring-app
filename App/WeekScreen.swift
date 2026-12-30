@@ -20,7 +20,7 @@ struct WeekScreen: View {
         }
         .taskList()
         .contentMargins(.top, 0, for: .scrollContent)
-        .onChange(of: byList) { model.filter = .all; model.selectedDay = nil }
+        .onChange(of: byList) { (model.filter, model.selectedDay) = (.all, nil) }
     }
 
     // MARK: Header
@@ -150,7 +150,7 @@ struct WeekScreen: View {
             } header: { SectionTitle(text: "בוצע") }
         }
         if open.isEmpty && missed.isEmpty && done.isEmpty {
-            message("אין משימות ביום הזה.")
+            EmptyMessage(text: "אין משימות ביום הזה.")
         }
     }
 
@@ -184,11 +184,11 @@ struct WeekScreen: View {
 
     @ViewBuilder private func closedContent(_ plan: WeekPlan) -> some View {
         if model.filter != .all {
-            message("אין משימות פתוחות ברשימה הזאת השבוע.")
+            EmptyMessage(text: "אין משימות פתוחות ברשימה הזאת השבוע.")
             doneContent(plan)
         } else if plan.start < model.today.weekStart {
             if plan.done.isEmpty {
-                message("לא נרשמו משימות בשבוע הזה.")
+                EmptyMessage(text: "לא נרשמו משימות בשבוע הזה.")
             } else {
                 doneContent(plan)
             }
@@ -213,15 +213,6 @@ struct WeekScreen: View {
                 button("לתכנן את השבוע הבא", prominent: false) { model.showWeek(plan.start + 7) }
             }
             doneContent(plan)
-        }
-    }
-
-    private func message(_ text: String) -> some View {
-        PlainSection {
-            Text(text)
-                .foregroundStyle(Color.secondText)
-                .frame(maxWidth: .infinity)
-                .plainRow(top: 40)
         }
     }
 
@@ -262,8 +253,8 @@ struct WeekScreen: View {
     }
 }
 
-private extension TaskItem {
-    var missedRowID: String { id + "|missed" }
+extension TaskItem {
+    fileprivate var missedRowID: String { id + "|missed" }
 }
 
 /// Seven days with a ring each, Sunday first. Swipe to see another week.

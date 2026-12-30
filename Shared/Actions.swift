@@ -31,7 +31,7 @@ extension AppData {
 
     /// - Parameter occurrence: the logged day to reopen, for a repeating task. A passed day opens alone,
     ///   and the current date stays. The newest date opens the task itself.
-    mutating func reopen(_ id: String, occurrence: Day? = nil, today: Day = Day(.now)) {
+    mutating func reopen(_ id: String, occurrence: Day? = nil, today: Day) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         if let occurrence {
             guard let entry = tasks[index].log.lastIndex(of: occurrence) else { return }

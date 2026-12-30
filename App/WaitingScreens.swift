@@ -8,12 +8,7 @@ struct WaitingScreen: View {
         let tasks = model.waitingTasks
         List {
             if tasks.isEmpty {
-                PlainSection {
-                    Text("שום דבר לא מחכה לתשובה.")
-                        .foregroundStyle(Color.secondText)
-                        .frame(maxWidth: .infinity)
-                        .plainRow(top: 40)
-                }
+                EmptyMessage(text: "שום דבר לא מחכה לתשובה.")
             } else {
                 Section {
                     ForEach(tasks) { TaskRow(task: $0) }
@@ -21,14 +16,7 @@ struct WaitingScreen: View {
                     Text("המשימות האלה לא נספרות במה שנשאר לך. לחיצה ארוכה: \"ענו לי\", \"עוד לא ענו\" או \"פניתי שוב\".")
                 }
                 Section {
-                    Button { model.copyCheck(model.unanswered) } label: {
-                        Text("הודעה לבדיקה על כולן")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.accent)
-                            .frame(maxWidth: .infinity, minHeight: 54)
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.card)
+                    ActionRow(title: "הודעה לבדיקה על כולן") { model.copyCheck(model.unanswered) }
                 } footer: {
                     Text("מעתיק הודעה לסוכן, שיבדוק אם כבר ענו ויכין תזכורת למי שלא.")
                 }

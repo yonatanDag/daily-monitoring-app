@@ -249,9 +249,9 @@ private struct Rows: View {
     }
 }
 
-private extension Font {
+extension Font {
     /// Small and tight, so that two lines of a long name fit in one row.
-    static let rowTitle = Font.footnote.weight(.medium).leading(.tight)
+    fileprivate static let rowTitle = Font.footnote.weight(.medium).leading(.tight)
 }
 
 private struct ProgressBar: View {

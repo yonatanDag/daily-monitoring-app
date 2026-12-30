@@ -85,11 +85,7 @@ enum Renewal {
         }
     }
 
-    // MARK: Links
-
-    static let link = URL(string: "\(TaskLink.scheme)://\(doneAnswer)")
-
-    static func isDone(_ url: URL) -> Bool { url.scheme == TaskLink.scheme && url.host() == doneAnswer }
+    // MARK: The link
 
     /// Opens the settings and records nothing.
     static let show = URL(string: "\(TaskLink.scheme)://renewal")
