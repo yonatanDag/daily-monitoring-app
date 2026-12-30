@@ -24,9 +24,7 @@ jobs:
           persist-credentials: false
 
       - name: Generate the project
-        run: |
-          brew install xcodegen
-          xcodegen generate
+        run: bash scripts/generate-project.sh
 
       - name: Test
         run: |
@@ -96,8 +94,7 @@ jobs:
 
       - name: Generate the project
         run: |
-          brew install xcodegen
-          xcodegen generate
+          bash scripts/generate-project.sh
           echo "NAME=Tasks-build$(sed -nE 's/.*CURRENT_PROJECT_VERSION: "([0-9]+)".*/\1/p' project.yml)" >> "$GITHUB_ENV"
 
       - name: Build for a device, signing off
