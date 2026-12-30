@@ -15,6 +15,8 @@ final class AppModel {
         case paste
         case export
         case todoist
+        /// What others changed in Todoist.
+        case changes
         /// Chooses when to check a task that waits.
         case check(String)
 
@@ -79,6 +81,10 @@ final class AppModel {
             // Then the copy in Todoist must stay as it is.
             guard let self, self.problem == nil, self.isShared, !self.data.tasks.isEmpty else { return nil }
             return (self.data, self.today)
+        }
+        todoist.change = { [weak self] change in
+            guard let self else { return false }
+            return self.save(asks: false) { try self.store.update(change) }
         }
     }
 
@@ -203,7 +209,8 @@ final class AppModel {
         save { try store.update(change) }
     }
 
-    private func save(_ work: () throws -> AppData) -> Bool {
+    /// - Parameter asks: may ask for the permission to notify.
+    private func save(asks: Bool = true, _ work: () throws -> AppData) -> Bool {
         do {
             let updated = try work()
             withAnimation(.snappy) {
@@ -212,7 +219,7 @@ final class AppModel {
                 if case .only(let id) = filter, id != nil, updated.list(id) == nil { filter = .all }
             }
             WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.tasks)
-            syncReminders(asks: true)
+            syncReminders(asks: asks)
             todoist.start(after: .seconds(4))
             return true
         } catch {
@@ -353,9 +360,12 @@ final class AppModel {
         var undo: (@MainActor () -> Void)?
         if problem == nil {
             let old = data
-            undo = { [weak self] in self?.update { $0 = old } }
+            undo = { [weak self] in
+                if self?.update({ $0 = old }) == true { self?.todoist.restored(old) }
+            }
         }
         guard save({ try store.replace(with: backup); return backup }) else { return false }
+        todoist.restored(backup)
         listPath = []
         toast = Toast(text: "הגיבוי שוחזר", undo: undo)
         return true
@@ -368,11 +378,20 @@ final class AppModel {
         }
     }
 
+    /// iOS opened the app for a moment in the background.
+    func refresh() async {
+        reload()
+        todoist.start(reads: true)
+        await todoist.finish()
+        await reminderWork?.value
+        await lockScreenWork?.value
+    }
+
     // MARK: Renewal
 
     var renewalEnd: Day? { Renewal.end(signedUntil: signedUntil, renewedOn: renewedOn) }
 
-    /// The person or the shortcut says that AltStore renewed the app.
+    /// The person says that the app was renewed.
     func renewed() async {
         reload()
         let before = renewedOn
@@ -412,8 +431,8 @@ final class AppModel {
         } else if TaskLink.isWaiting(url) {
             showWaiting()
         } else if Renewal.isDone(url) {
+            // The old shortcut comes here. It renews only a copy of AltStore, so nothing is recorded.
             showRenewal()
-            Task { await renewed() }
         } else if Renewal.isShow(url) {
             showRenewal()
         }

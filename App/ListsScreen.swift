@@ -388,10 +388,9 @@ struct SettingsScreen: View {
                 if let end = model.renewalEnd {
                     Section {
                         LabeledContent("תוקף", value: Renewal.text(end: end, today: model.today))
-                        Button("חידוש עכשיו") { if let url = Renewal.run { openURL(url) } }
                         Button("כבר חידשתי") { Task { await model.renewed() } }
                     } header: { SectionTitle(text: "חידוש האפליקציה") } footer: {
-                        Text("בבית, כשהמחשב דלוק והטלפון באותו Wi-Fi. \"חידוש עכשיו\" מפעיל את קיצור הדרך \"\(Renewal.shortcut)\". בשלושת הימים האחרונים תגיע תזכורת ב-\(Renewal.time.text).")
+                        Text("\(Renewal.how) לא מוחקים את האפליקציה, כי המחיקה מוחקת גם את המשימות. אחרי ההתקנה התוקף מתעדכן לבד. אם לא, לוחצים \"כבר חידשתי\". בשלושת הימים האחרונים תגיע תזכורת ב-\(Renewal.time.text).")
                     }
                 }
                 Section {
@@ -462,10 +461,10 @@ struct SettingsScreen: View {
                 }
                 Section {
                     Button { model.sheet = .todoist } label: {
-                        LabeledContent("העתקה ל-Todoist", value: !model.todoist.isOn ? "כבוי" : model.todoist.problem == nil ? "פועל" : "יש בעיה")
+                        LabeledContent("סנכרון עם Todoist", value: !model.todoist.isOn ? "כבוי" : model.todoist.problem == nil ? "פועל" : "יש בעיה")
                     }
                 } footer: {
-                    Text("כדי שסוכן יוכל לקרוא את המשימות.")
+                    Text("כדי שסוכן יוכל לקרוא את המשימות ולעדכן אותן.")
                 }
                 BackupSection { model.select(.week) }
                 LabeledContent("גרסה", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")

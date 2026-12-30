@@ -1,6 +1,6 @@
 import Foundation
 
-/// A copy of the tasks in Todoist, so that an agent can read them. It goes one way only: nothing here changes a task on the phone.
+/// A copy of the tasks in Todoist, so that an agent can work with them. This part sends, and `TodoistReading` takes changes back.
 ///
 /// This is what was sent so far. Only the difference from it is sent, so what others add in Todoist stays.
 /// It is kept apart from the tasks, so their file and the backups stay as they are.
@@ -30,6 +30,8 @@ struct TodoistCopy: Codable, Equatable, Sendable {
         /// The key of the task that this step belongs to.
         var parent: String?
         var isDone = false
+        /// Labels that others added in Todoist. They are sent back together with ours.
+        var extraLabels: [String]?
     }
 
     var project: String?
@@ -40,6 +42,11 @@ struct TodoistCopy: Codable, Equatable, Sendable {
     /// True when an answer may have been lost, so Todoist may have more than is known here. Then it is read before anything is sent.
     var isUnsure = true
     var lastCopy: Date?
+    /// Optional, like everything added later, so the file of an older build can still be read.
+    /// True after the first reading of changes that others made.
+    var hasRead: Bool?
+    /// What waits for a decision of the person. Nothing is sent for these tasks until then.
+    var pending: [Incoming]?
 
     static func stepKey(_ task: String, _ step: String) -> String { "\(task)/\(step)" }
 
@@ -55,17 +62,17 @@ struct TodoistCopy: Codable, Equatable, Sendable {
         case .unplanned: break
         case .day(let day):
             item.due = task.time.map { "\(day.iso)T\($0.text):00" } ?? day.iso
-            if let rule = task.repeats { item.labels.append(rule == .daily ? "כל_יום" : "כל_שבוע") }
+            if let rule = task.repeats { item.labels.append(rule == .daily ? Self.dailyLabel : Self.weeklyLabel) }
         case .week(let start):
             // Todoist has no weeks. An open task of an earlier week counts as this week's.
             item.due = (max(start, today.weekStart) + 6).iso
-            item.labels.append("במהלך_השבוע")
+            item.labels.append(Self.weekLabel)
         }
         if let waiting = task.waiting {
             // Its own date is not a thing to do now, so Todoist must not show it as late.
             item.due = waiting.checkOn?.iso
-            item.labels.removeAll { $0 == "במהלך_השבוע" }
-            item.labels.append("מחכה_לתשובה")
+            item.labels.removeAll { $0 == Self.weekLabel }
+            item.labels.append(Self.waitingLabel)
             // The day and not the number of days, which would have to be sent anew every day.
             var text = "מחכה לתשובה"
             if let from = waiting.from { text += " מ: \(Self.short(from, 200))" }
@@ -145,14 +152,15 @@ struct TodoistCopy: Codable, Equatable, Sendable {
 
         var commands: [Command] = []
         var keys: Set<String> = []
+        let held = Set((pending ?? []).map(\.key))
         for task in data.tasks {
             let wanted = item(for: task, in: data, today: today)
             keys.insert(task.id)
-            if let command = command(task.id, wanted, project) { commands.append(command) }
+            if !held.contains(task.id), let command = command(task.id, wanted, project) { commands.append(command) }
             for step in task.steps {
                 let key = Self.stepKey(task.id, step.id)
                 keys.insert(key)
-                guard !task.isDone, let parent = items[task.id], !parent.isDone else { continue }
+                guard !task.isDone, !held.contains(task.id), let parent = items[task.id], !parent.isDone else { continue }
                 if let command = command(key, Self.item(for: step, of: task), project) { commands.append(command) }
             }
         }
@@ -201,12 +209,13 @@ struct TodoistCopy: Codable, Equatable, Sendable {
         if wanted.content != sent.content { args["content"] = .text(wanted.content) }
         if wanted.description != sent.description { args["description"] = .text(wanted.description) }
         if wanted.due != sent.due { args["due"] = .due(wanted.due) }
-        if wanted.labels != sent.labels { args["labels"] = .texts(wanted.labels) }
+        if wanted.labels != sent.labels { args["labels"] = .texts(wanted.labels + (sent.extraLabels ?? [])) }
         if wanted.priority != sent.priority { args["priority"] = .number(wanted.priority) }
         guard !args.isEmpty else { return nil }
         args["id"] = id
         after = wanted
         after.remoteID = sent.remoteID
+        after.extraLabels = sent.extraLabels
         return Command(type: "item_update", args: args, result: .item(key: key, after))
     }
 
@@ -234,7 +243,7 @@ struct TodoistCopy: Codable, Equatable, Sendable {
         sections = sections.filter { lists.contains($0.key) }
     }
 
-    private mutating func forget(_ key: String) {
+    mutating func forget(_ key: String) {
         items = items.filter { $0.key != key && $0.value.parent != key }
     }
 
@@ -351,10 +360,9 @@ struct TodoistCopy: Codable, Equatable, Sendable {
             guard let index = free.firstIndex(where: { fits($0) && $0.section_id == wanted.section }) ?? free.firstIndex(where: fits)
             else { return nil }
             let found = free.remove(at: index)
-            return Item(
-                remoteID: found.id, content: found.content, description: found.description ?? "", due: found.due?.date,
-                labels: (found.labels ?? []).sorted(), priority: found.priority ?? 1,
-                section: wanted.parent == nil ? found.section_id : nil, parent: wanted.parent)
+            var item = Item(found)
+            if wanted.parent != nil { (item.section, item.parent) = (nil, wanted.parent) }
+            return item
         }
         for task in data.tasks where !task.isDone {
             if items[task.id] == nil { items[task.id] = take(item(for: task, in: data, today: today), parent: nil) }
@@ -380,6 +388,13 @@ extension TodoistCopy.Command {
 enum TodoistRequest {
     static func read(key: String) -> URLRequest {
         request(["sync_token": "*", "resource_types": #"["projects","sections","items"]"#], key: key)
+    }
+
+    /// One task, also when it is finished and so not in the list of the project any more.
+    static func task(_ id: String, key: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://api.todoist.com/api/v1/tasks")!.appending(path: id), timeoutInterval: 30)
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        return request
     }
 
     static func send(_ commands: [TodoistCopy.Command], key: String) throws -> URLRequest {

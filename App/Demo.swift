@@ -37,6 +37,7 @@ enum Demo {
         case "paste": model.sheet = .paste
         case "export": model.sheet = .export
         case "todoist": model.sheet = .todoist
+        case "changes", "card": showChanges(model, today)
         case "guide": model.sheet = .guide
         case "list", "arrange": (model.tab, model.listPath) = (.lists, [.tasks(.only("home"))])
         case "all": (model.tab, model.listPath) = (.lists, [.tasks(.all)])
@@ -50,6 +51,31 @@ enum Demo {
         default: break
         }
         return model
+    }
+
+    /// Invented changes, as if an agent made them in Todoist.
+    private static func showChanges(_ model: AppModel, _ today: Day) {
+        var copy = TodoistCopy(project: "p", isUnsure: false, hasRead: true)
+        for task in model.data.tasks {
+            copy.items[task.id] = copy.item(for: task, in: model.data, today: today)
+            copy.items[task.id]?.remoteID = task.id
+        }
+        if screen == "changes", let boxes = copy.items["boxes"], let gift = copy.items["gift"] {
+            copy.pending = [
+                .init(key: "boxes", state: .done, item: boxes, completedAt: today.date(), reason: .first),
+                .init(key: "gift", state: .gone, item: gift, reason: .deleted),
+            ]
+        }
+        let after = model.data.task("table")
+        var before = after
+        before?.schedule = .day(today - 1)
+        before?.importance = 3
+        let new = TaskItem(title: "לברר מחיר של אוהל", listID: "trip", schedule: .day(today + 1), importance: 3)
+        model.todoist.show(copy, [
+            OutsideChange(date: today.date(), before: before, after: after),
+            OutsideChange(date: today.date(), before: nil, after: new, isUndone: true),
+        ])
+        if screen == "changes" { model.sheet = .changes }
     }
 
     private static func sample(_ today: Day, allDone: Bool) -> AppData {

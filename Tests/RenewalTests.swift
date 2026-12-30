@@ -29,11 +29,6 @@ final class RenewalTests: XCTestCase {
 
     func testLinks() throws {
         XCTAssertTrue(Renewal.isDone(try XCTUnwrap(Renewal.link)))
-        let run = try XCTUnwrap(Renewal.run)
-        XCTAssertEqual(run.scheme, "shortcuts")
-        let items = URLComponents(url: run, resolvingAgainstBaseURL: false)?.queryItems
-        XCTAssertEqual(items?.first?.value, Renewal.shortcut)
-        XCTAssertEqual(items?.last?.value, "hamesimot://renewed")
     }
 
     func testTheCircleCountsDownToTheEnd() {
