@@ -20,7 +20,7 @@ struct WeekScreen: View {
         }
         .taskList()
         .contentMargins(.top, 0, for: .scrollContent)
-        .onChange(of: byList) { model.filter = .all; model.selectedDay = nil }
+        .onChange(of: byList) { (model.filter, model.selectedDay) = (.all, nil) }
     }
 
     // MARK: Header
@@ -77,7 +77,7 @@ struct WeekScreen: View {
     @ViewBuilder private func content(_ plan: WeekPlan) -> some View {
         if let day = model.selectedDay, !byList {
             dayContent(day, plan)
-        } else if plan.open.isEmpty {
+        } else if plan.open.isEmpty, plan.fromYesterday.isEmpty {
             closedContent(plan)
             waitingContent(plan)
         } else {
@@ -123,7 +123,7 @@ struct WeekScreen: View {
     @ViewBuilder private func weekContent(_ plan: WeekPlan) -> some View {
         if plan.start == model.today.weekStart {
             let later = plan.days.filter { $0.day > model.today + 1 }.flatMap(\.open) + plan.loose
-            group("היום", plan.days.first { $0.day == model.today }?.open ?? []) { $0.time?.text }
+            group("היום", plan.days.first { $0.day == model.today }?.open ?? [], missed: plan.fromYesterday, on: model.today - 1) { $0.time?.text }
             group("חשוב, בלי תאריך", plan.important) { _ in nil }
             group("מחר", plan.days.first { $0.day == model.today + 1 }?.open ?? []) { $0.time?.text }
             group("בהמשך השבוע", later) { HebrewText.when($0, today: model.today) }
@@ -137,10 +137,11 @@ struct WeekScreen: View {
 
     @ViewBuilder private func dayContent(_ day: Day, _ plan: WeekPlan) -> some View {
         let open = plan.days.first { $0.day == day }?.open ?? []
+        let missed = day == model.today ? plan.fromYesterday : plan.days.first { $0.day == day }?.missed ?? []
         let done = plan.done.filter { $0.day == day && !model.justDone.contains($0.task.id) }
         let relative = HebrewText.name(day, today: model.today)
         let title = day == model.today || day == model.today + 1 ? relative : HebrewText.weekday(day)
-        group("\(title), \(HebrewText.dayAndMonth(day))", open) { $0.time?.text }
+        group("\(title), \(HebrewText.dayAndMonth(day))", open, missed: missed, on: day == model.today ? day - 1 : day) { $0.time?.text }
         if !done.isEmpty {
             Section {
                 ForEach(done) { entry in
@@ -148,14 +149,15 @@ struct WeekScreen: View {
                 }
             } header: { SectionTitle(text: "בוצע") }
         }
-        if open.isEmpty && done.isEmpty {
-            message("אין משימות ביום הזה.")
+        if open.isEmpty && missed.isEmpty && done.isEmpty {
+            EmptyMessage(text: "אין משימות ביום הזה.")
         }
     }
 
     @ViewBuilder private func listContent(_ plan: WeekPlan) -> some View {
         let groups = Dictionary(grouping: plan.open, by: \.listID)
-        ForEach(model.visibleLists.filter { groups[$0] != nil }, id: \.self) { id in
+        let missed = Dictionary(grouping: plan.fromYesterday, by: \.listID)
+        ForEach(model.visibleLists.filter { groups[$0] != nil || missed[$0] != nil }, id: \.self) { id in
             let tasks = groups[id] ?? []
             Section {
                 HStack {
@@ -175,17 +177,18 @@ struct WeekScreen: View {
                     TaskRow(task: task, trailing: HebrewText.when(task, today: model.today), minHeight: 48)
                         .listRowSeparator(.hidden)
                 }
+                missedRows(missed[id] ?? [], on: model.today - 1, minHeight: 48).listRowSeparator(.hidden)
             }
         }
     }
 
     @ViewBuilder private func closedContent(_ plan: WeekPlan) -> some View {
         if model.filter != .all {
-            message("אין משימות פתוחות ברשימה הזאת השבוע.")
+            EmptyMessage(text: "אין משימות פתוחות ברשימה הזאת השבוע.")
             doneContent(plan)
         } else if plan.start < model.today.weekStart {
             if plan.done.isEmpty {
-                message("לא נרשמו משימות בשבוע הזה.")
+                EmptyMessage(text: "לא נרשמו משימות בשבוע הזה.")
             } else {
                 doneContent(plan)
             }
@@ -213,15 +216,6 @@ struct WeekScreen: View {
         }
     }
 
-    private func message(_ text: String) -> some View {
-        PlainSection {
-            Text(text)
-                .foregroundStyle(Color.secondText)
-                .frame(maxWidth: .infinity)
-                .plainRow(top: 40)
-        }
-    }
-
     private func button(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -236,13 +230,31 @@ struct WeekScreen: View {
         .plainRow(top: 26)
     }
 
-    @ViewBuilder private func group(_ title: String, _ tasks: [TaskItem], trailing: @escaping (TaskItem) -> String?) -> some View {
-        if !tasks.isEmpty {
+    /// - Parameter missed: repeating tasks that were not ticked on the passed day `day`.
+    @ViewBuilder private func group(
+        _ title: String, _ tasks: [TaskItem], missed: [TaskItem] = [], on day: Day? = nil, trailing: @escaping (TaskItem) -> String?
+    ) -> some View {
+        if !tasks.isEmpty || !missed.isEmpty {
             Section {
                 ForEach(tasks) { TaskRow(task: $0, trailing: trailing($0)) }
+                if let day { missedRows(missed, on: day) }
             } header: { SectionTitle(text: title) }
         }
     }
+
+    /// Only a tick is possible here, and it counts for that day.
+    private func missedRows(_ tasks: [TaskItem], on day: Day, minHeight: Double = 54) -> some View {
+        // Another id than the row of today has.
+        ForEach(tasks, id: \.missedRowID) { task in
+            TaskRow(task: task, trailing: day == model.today - 1 ? "מאתמול" : nil, minHeight: minHeight, isMissed: true) {
+                model.finish(task, missed: day)
+            }
+        }
+    }
+}
+
+extension TaskItem {
+    fileprivate var missedRowID: String { id + "|missed" }
 }
 
 /// Seven days with a ring each, Sunday first. Swipe to see another week.

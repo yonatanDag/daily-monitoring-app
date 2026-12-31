@@ -108,7 +108,12 @@ final class AppModel {
         backupWork = Task { [data, today] in
             // iCloud Drive can be slow, so not on the main thread.
             let error = await Task.detached { () -> String? in
-                do { try AutoBackup.save(data, on: today); return nil } catch { return error.localizedDescription }
+                do {
+                    try AutoBackup.save(data, on: today)
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
             }.value
             self.backupProblem = error
             if error == nil {
@@ -147,9 +152,7 @@ final class AppModel {
         data.tasks.filter { $0.needsCheck(on: today) } + data.waitingTasks(today: today)
     }
 
-    func listName(_ id: String?) -> String {
-        data.list(id)?.name ?? "כללי"
-    }
+    func listName(_ id: String?) -> String { data.listName(id) }
 
     func open(in lists: ListFilter, order: ListOrder = .byDate) -> [TaskItem] {
         data.openTasks(in: lists, order: order, today: today, keeping: justDone)
@@ -195,7 +198,9 @@ final class AppModel {
         }
         do {
             // Most openings change nothing, and then nothing has to be drawn again.
-            let saved = try store.load()
+            var saved = try store.load()
+            // After midnight a repeating task goes on, and its passed day can still be ticked.
+            if saved.rolled(to: today) != saved { saved = try store.update { [today] in $0.roll(to: today) } }
             if saved != data { data = saved }
             problem = nil
             syncReminders(asks: false)
@@ -255,11 +260,13 @@ final class AppModel {
         guard let before = data.task(task.id) else { return }
         guard !before.isDone else {
             justDone.remove(task.id)
-            update { $0.reopen(task.id) }
+            update { [today] in $0.reopen(task.id, today: today) }
             return
         }
         justDone.insert(task.id)
-        guard update({ [today] in $0.finish(task.id, today: today) }) else {
+        // The date on the screen, also when midnight passed since it was drawn.
+        let expected = before.repeats == nil ? nil : before.schedule
+        guard update({ [today] in $0.finish(task.id, today: today, expected: expected) }) else {
             justDone.remove(task.id)
             return
         }
@@ -270,8 +277,22 @@ final class AppModel {
         }
     }
 
+    /// Ticks a passed day of a repeating task. The one of today stays open.
+    func finish(_ task: TaskItem, missed day: Day) {
+        guard let before = data.task(task.id) else { return }
+        guard update({ [today] in $0.finish(task.id, today: today, expected: .day(day)) }) else { return }
+        show("בוצע, נרשם על \(day == today - 1 ? "אתמול" : HebrewText.dayAndMonth(day))", undoTo: before)
+    }
+
     func reopen(_ entry: WeekPlan.DoneEntry) {
-        update { $0.reopen(entry.task.id, occurrence: entry.isOccurrence ? entry.day : nil) }
+        guard let before = data.task(entry.task.id) else { return }
+        guard entry.isOccurrence else {
+            update { [today] in $0.reopen(entry.task.id, today: today) }
+            return
+        }
+        if update({ [today] in $0.reopen(entry.task.id, occurrence: entry.day, today: today) }) {
+            show("הסימון בוטל", undoTo: before)
+        }
     }
 
     func moveToTomorrow(_ task: TaskItem) {
@@ -314,7 +335,11 @@ final class AppModel {
 
     /// Copies the message that asks an agent whether the answers came.
     func copyCheck(_ tasks: [TaskItem]) {
-        UIPasteboard.general.string = AgentMessage.check(tasks, data: data, today: today)
+        copyForAgent(AgentMessage.check(tasks, data: data, today: today))
+    }
+
+    func copyForAgent(_ message: String) {
+        UIPasteboard.general.string = message
         toast = Toast(text: "ההודעה הועתקה. אפשר להדביק אצל הסוכן")
     }
 
@@ -364,7 +389,11 @@ final class AppModel {
                 if self?.update({ $0 = old }) == true { self?.todoist.restored(old) }
             }
         }
-        guard save({ try store.replace(with: backup); return backup }) else { return false }
+        let isSaved = save {
+            try store.replace(with: backup)
+            return backup
+        }
+        guard isSaved else { return false }
         todoist.restored(backup)
         listPath = []
         toast = Toast(text: "הגיבוי שוחזר", undo: undo)
@@ -430,9 +459,6 @@ final class AppModel {
             (tab, filter, sheet) = (.week, .all, .add)
         } else if TaskLink.isWaiting(url) {
             showWaiting()
-        } else if Renewal.isDone(url) {
-            // The old shortcut comes here. It renews only a copy of AltStore, so nothing is recorded.
-            showRenewal()
         } else if Renewal.isShow(url) {
             showRenewal()
         }
@@ -451,9 +477,15 @@ final class AppModel {
     /// An answer to a reminder without opening the app. Returns after everything is saved and planned.
     func answer(_ answer: Reminders.Answer, to reminderID: String) async {
         reload()
-        guard let id = Reminders.taskID(reminderID), !Reminders.isOver(reminderID, data) else { return }
+        guard let id = Reminders.taskID(reminderID), !Reminders.isOver(reminderID, data, today: today) else { return }
+        // A reminder of yesterday speaks of yesterday.
+        let missed = Reminders.day(reminderID).flatMap { day in
+            data.task(id)?.missedDays(on: today).contains(day) == true ? day : nil
+        }
         switch answer {
-        case .done: update { [today] in $0.finish(id, today: today) }
+        case .done: update { [today] in $0.finish(id, today: today, expected: missed.map { .day($0) }) }
+        // The day after yesterday is today, and the task is there already.
+        case .tomorrow where missed != nil: break
         case .tomorrow: update { [today] in $0.moveToTomorrow(id, today: today) }
         case .later: await Reminders.repeatLater(reminderID, data)
         }

@@ -27,7 +27,7 @@ enum AgentMessage {
 
     /// Many tasks in one message. The agent finds what it can take over.
     static func text(for tasks: [TaskItem], data: AppData, today: Day) -> String {
-        func name(_ task: TaskItem) -> String { data.list(task.listID)?.name ?? PastedTasks.generalList }
+        func name(_ task: TaskItem) -> String { data.listName(task.listID) }
         // Lists in the order in which their first task comes.
         var names: [String] = []
         for task in tasks where !names.contains(name(task)) { names.append(name(task)) }
@@ -43,7 +43,7 @@ enum AgentMessage {
             2. להתחיל מיד במשימה החשובה ביותר מהקבוצה הראשונה, ולהמשיך לפי חשיבות ומועד. אם חסרים פרטים, לשאול הכול בהודעה אחת ולהציע תשובה לכל שאלה.
             \(rules(from: 3))
             """,
-            ending(list: names.first ?? PastedTasks.generalList),
+            ending(list: names.first ?? TaskList.general),
         ].joined(separator: "\n\n")
     }
 
@@ -58,7 +58,7 @@ enum AgentMessage {
                 let days = waiting.days(on: today)
                 lines.append("כמה זמן עבר\(waiting.askedAgain == nil ? "" : " מהפנייה האחרונה"): \(days == 0 ? "פניתי היום" : Waiting.daysText(days))")
             }
-            lines.append("רשימה: \(data.list(task.listID)?.name ?? PastedTasks.generalList)")
+            lines.append("רשימה: \(data.listName(task.listID))")
             let note = clean(task.note)
             if !note.isEmpty { lines.append("פרטים: \(note)") }
             let steps = task.steps.filter { !$0.isDone }.map(\.title)

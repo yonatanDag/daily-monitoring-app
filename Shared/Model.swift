@@ -87,6 +87,10 @@ struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     var listOrder: Int?
     /// Set while the task depends on an answer of someone else. Optional, so older files can still be read.
     var waiting: Waiting?
+    /// The days of a repeating task that passed without a tick. Optional, so older files can still be read.
+    var missed: [Day]?
+    /// The steps that were ticked when its date passed. A tick for that date opens them again.
+    var earlierSteps: [String]?
 }
 
 enum WidgetMode: String, Codable, Sendable {
@@ -104,6 +108,9 @@ enum WidgetLook: String, Codable, Sendable {
 }
 
 struct TaskList: Codable, Hashable, Identifiable, Sendable {
+    /// The name of the list of tasks that have no list. It is not saved.
+    static let general = "כללי"
+
     var id = UUID().uuidString
     var name: String
     /// A place in the palette of seven list colors.
@@ -139,4 +146,7 @@ struct AppData: Codable, Equatable, Sendable {
     func list(_ id: String?) -> TaskList? {
         lists.first { $0.id == id }
     }
+
+    /// A task whose list is missing belongs to the general list.
+    func listName(_ id: String?) -> String { list(id)?.name ?? TaskList.general }
 }

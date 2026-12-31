@@ -38,25 +38,4 @@ extension AppData {
             if let index = tasks.firstIndex(where: { $0.id == id }) { tasks[index].listOrder = place }
         }
     }
-
-    /// Tasks that hold every word, in the name, the notes, the steps, the name of the list or who has to answer.
-    func search(_ text: String) -> [TaskItem] {
-        let words = text.split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return [] }
-        return tasks.filter { task in
-            var places = [task.title, task.note, list(task.listID)?.name ?? PastedTasks.generalList] + task.steps.map(\.title)
-            if let from = task.waiting?.from { places.append(from) }
-            return words.allSatisfy { word in places.contains { $0.localizedStandardContains(word) } }
-        }
-    }
-}
-
-/// The tasks are saved only on the phone, so the app asks for a backup once a week.
-enum BackupReminder {
-    /// Both days are saved as text, and empty when there is none.
-    static func isDue(last: String, snoozed: String, today: Day) -> Bool {
-        guard snoozed != today.iso else { return false }
-        guard let day = Day(iso: last) else { return true }
-        return today.number - day.number >= 7
-    }
 }

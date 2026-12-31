@@ -24,9 +24,7 @@ jobs:
           persist-credentials: false
 
       - name: Generate the project
-        run: |
-          brew install xcodegen
-          xcodegen generate
+        run: bash scripts/generate-project.sh
 
       - name: Test
         run: |
@@ -50,7 +48,7 @@ jobs:
           shoot week warmup && sleep 10
           for look in light dark; do
             xcrun simctl ui "$phone" appearance "$look"
-            for screen in week bylist day lists list task add paste export todoist changes card empty done choose settings guide search all arrange waiting waittask check lock widgets waitwidgets; do shoot "$screen" "$look"; done
+            for screen in week bylist day yesterday missed lists list task add paste export todoist changes card empty done choose settings guide search all arrange waiting waittask check lock widgets waitwidgets; do shoot "$screen" "$look"; done
           done
           xcrun simctl ui "$phone" appearance light
           xcrun simctl ui "$phone" content_size accessibility-large
@@ -96,8 +94,7 @@ jobs:
 
       - name: Generate the project
         run: |
-          brew install xcodegen
-          xcodegen generate
+          bash scripts/generate-project.sh
           echo "NAME=Tasks-build$(sed -nE 's/.*CURRENT_PROJECT_VERSION: "([0-9]+)".*/\1/p' project.yml)" >> "$GITHUB_ENV"
 
       - name: Build for a device, signing off

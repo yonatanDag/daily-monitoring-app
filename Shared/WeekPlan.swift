@@ -5,15 +5,18 @@ import Foundation
 /// - An open task from an earlier day counts as today's.
 /// - An open task from an earlier week, with no day, counts as this week's.
 /// - An important open task without any date shows in the current week.
+/// - A passed day of a repeating task that was not ticked stays on its own day. Yesterday's shows beside today too, and is not counted there.
 /// - A task that waits for an answer is not here until the day to check it. Then it counts as today's.
 struct WeekPlan {
     struct DayPlan: Identifiable {
         let day: Day
         var open: [TaskItem] = []
+        /// Repeating tasks that were not ticked on this day, which passed.
+        var missed: [TaskItem] = []
         var doneCount = 0
 
         var id: Day { day }
-        var total: Int { open.count { !$0.isDone } + doneCount }
+        var total: Int { open.count { !$0.isDone } + missed.count + doneCount }
         var share: Double { total == 0 ? 0 : Double(doneCount) / Double(total) }
     }
 
@@ -33,6 +36,8 @@ struct WeekPlan {
     private(set) var loose: [TaskItem] = []
     /// Important tasks without a date. Only in the current week.
     private(set) var important: [TaskItem] = []
+    /// Repeating tasks that were not ticked yesterday. Only in the current week, also when yesterday is in the one before.
+    private(set) var fromYesterday: [TaskItem] = []
     private(set) var done: [DoneEntry] = []
 
     /// - Parameter keeping: tasks that were ticked a moment ago and still show in their place.
@@ -41,7 +46,12 @@ struct WeekPlan {
         self.today = today
         days = (0..<7).map { DayPlan(day: week.weekStart + $0) }
 
-        for task in tasks {
+        for saved in tasks {
+            let task = saved.rolled(to: today)
+            for day in task.missedDays(on: today) {
+                if let index = index(of: day) { days[index].missed.append(task) }
+                if day == today - 1, start == today.weekStart { fromYesterday.append(task) }
+            }
             for day in task.log { addDone(DoneEntry(task: task, day: day, isOccurrence: true)) }
             if task.isDone { addDone(DoneEntry(task: task, day: Self.doneDay(task, today: today), isOccurrence: false)) }
             guard !task.isDone || keeping.contains(task.id) else { continue }
@@ -60,7 +70,11 @@ struct WeekPlan {
                 if max(week, today.weekStart) == start { loose.append(task) }
             }
         }
-        for index in days.indices { days[index].open.sort(by: Self.order) }
+        for index in days.indices {
+            days[index].open.sort(by: Self.order)
+            days[index].missed.sort(by: Self.order)
+        }
+        fromYesterday.sort(by: Self.order)
         loose.sort(by: Self.order)
         important.sort(by: Self.order)
         done.sort { ($0.day, $0.task.createdAt) > ($1.day, $1.task.createdAt) }

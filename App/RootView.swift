@@ -81,7 +81,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private var warning: some View {
-        if let text = model.problem ?? (model.isShared ? nil : "אין אחסון משותף עם הווידג'ט. כדאי להתקין מחדש דרך AltStore ולהשאיר את ההרחבות.") {
+        if let text = model.problem ?? (model.isShared ? nil : "אין אחסון משותף עם הווידג'ט. כדאי להתקין מחדש דרך iloader, בלי למחוק את האפליקציה.") {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Color.mainText)

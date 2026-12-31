@@ -14,7 +14,7 @@ final class ActionsTests: XCTestCase {
         XCTAssertTrue(data.tasks[0].isDone)
         XCTAssertEqual(data.tasks[0].doneOn, today)
         XCTAssertFalse(data.finish("a", today: today))
-        data.reopen("a")
+        data.reopen("a", today: today)
         XCTAssertFalse(data.tasks[0].isDone)
         XCTAssertNil(data.tasks[0].doneOn)
     }
@@ -38,7 +38,8 @@ final class ActionsTests: XCTestCase {
         var data = data(.day(today - 16), repeats: .weekly)
         data.finish("a", today: today)
         XCTAssertEqual(data.tasks[0].schedule, .day(today + 5))
-        XCTAssertEqual(data.tasks[0].log, [today])
+        // It counts for its own day, and the one of a week before is only a passed day.
+        XCTAssertEqual(data.tasks[0].log, [today - 2])
     }
 
     func testWeeklyTaskMovedOnceReturnsToItsWeekday() {
@@ -70,7 +71,7 @@ final class ActionsTests: XCTestCase {
     func testReopeningOneDateOfARepeatingTask() {
         var data = data(.day(today), repeats: .daily)
         data.finish("a", today: today)
-        data.reopen("a", occurrence: today)
+        data.reopen("a", occurrence: today, today: today)
         XCTAssertEqual(data.tasks[0].schedule, .day(today))
         XCTAssertTrue(data.tasks[0].log.isEmpty)
     }
@@ -100,8 +101,9 @@ final class ActionsTests: XCTestCase {
         var data = data(.day(sunday), repeats: .weekly)
         data.finish("a", today: sunday + 2)
         XCTAssertEqual(data.tasks[0].schedule, .day(sunday + 7))
-        data.reopen("a", occurrence: sunday + 2)
-        XCTAssertEqual(data.tasks[0].schedule, .day(sunday + 2))
+        XCTAssertEqual(data.tasks[0].log, [sunday])
+        data.reopen("a", occurrence: sunday, today: sunday + 2)
+        XCTAssertEqual(data.tasks[0].schedule, .day(sunday))
         data.finish("a", today: sunday + 2)
         XCTAssertEqual(data.tasks[0].schedule, .day(sunday + 7))
     }
@@ -111,7 +113,7 @@ final class ActionsTests: XCTestCase {
         data.finish("a", today: today)
         data.tasks[0].repeats = nil
         data.finish("a", today: today + 1)
-        data.reopen("a", occurrence: today)
+        data.reopen("a", occurrence: today, today: today + 1)
         XCTAssertFalse(data.tasks[0].isDone)
         XCTAssertEqual(data.tasks[0].schedule, .day(today))
     }

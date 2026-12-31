@@ -182,6 +182,54 @@ final class TodoistReadingTests: XCTestCase {
         XCTAssertEqual(sent(early), ["item_uncomplete"])
     }
 
+    /// Todoist still shows the date of yesterday, and midnight passed on the phone.
+    private func afterMidnight() -> Pair {
+        var daily = task("a", .day(today - 1))
+        daily.repeats = .daily
+        var pair = pair([daily])
+        pair.data.roll(to: today)
+        return pair
+    }
+
+    func testDoneInTodoistForYesterdayLeavesTodayOpen() {
+        var pair = afterMidnight()
+        pair.items = []
+        let changes = read(&pair, completed: ["r-a": today.date()])
+        XCTAssertEqual(changes.map(\.kind), [.done])
+        XCTAssertEqual(changes[0].lines(pair.data, today: today).count, 1)
+        XCTAssertEqual(pair.data.tasks[0].log, [today - 1])
+        XCTAssertEqual(pair.data.tasks[0].schedule, .day(today))
+        XCTAssertEqual(sent(pair), ["item_uncomplete"])
+        changes[0].undo(in: &pair.data)
+        XCTAssertEqual(pair.data.tasks[0].log, [])
+        XCTAssertEqual(pair.data.tasks[0].missed, [today - 1])
+
+        // Today was ticked on the phone in the meantime. It is not early, and nothing is asked.
+        var both = afterMidnight()
+        both.items = []
+        both.data.finish("a", today: today)
+        XCTAssertEqual(read(&both, completed: ["r-a": today.date()]).map(\.kind), [.done])
+        XCTAssertEqual(both.data.tasks[0].log, [today - 1, today])
+        XCTAssertEqual(both.data.tasks[0].schedule, .day(today + 1))
+    }
+
+    func testTickingYesterdayOnThePhoneDoesNotCloseTheTaskInTodoist() {
+        var pair = afterMidnight()
+        XCTAssertEqual(pair.copy.commands(for: pair.data, today: today).map(\.args["due"]), [.due(today.iso)])
+        pair.data.finish("a", today: today, expected: .day(today - 1))
+        XCTAssertEqual(read(&pair), [])
+        let commands = pair.copy.commands(for: pair.data, today: today)
+        XCTAssertEqual(commands.map(\.type), ["item_update"])
+        XCTAssertEqual(commands[0].args["due"], .due(today.iso))
+    }
+
+    func testANewDateFromTodoistIsTakenAlsoAfterMidnight() {
+        var pair = afterMidnight()
+        pair.items = [remote(pair.copy.items["a"]!, due: (today + 2).iso)]
+        XCTAssertEqual(read(&pair).map(\.kind), [.edited])
+        XCTAssertEqual(pair.data.tasks[0].schedule, .day(today + 2))
+    }
+
     func testADeletionAlwaysAsks() {
         var pair = pair([task("a"), task("b")])
         pair.items.removeFirst()

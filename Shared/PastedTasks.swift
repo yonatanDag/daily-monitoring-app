@@ -13,7 +13,6 @@ struct PastedTasks: Equatable {
         var waiting: Waiting?
     }
 
-    static let generalList = "כללי"
     private(set) var lines: [Line] = []
 
     init(_ text: String, today: Day, now: ClockTime) {
@@ -60,7 +59,7 @@ extension AppData {
     func openTask(like line: PastedTasks.Line) -> Int? {
         tasks.firstIndex { task in
             !task.isDone && QuickText.clean(task.title) == line.title
-                && (line.list == nil || line.list == list(task.listID)?.name ?? PastedTasks.generalList)
+                && (line.list == nil || line.list == listName(task.listID))
         }
     }
 
@@ -93,7 +92,7 @@ extension AppData {
     }
 
     private mutating func listID(named name: String) -> String? {
-        if name == PastedTasks.generalList { return nil }
+        if name == TaskList.general { return nil }
         if let list = lists.first(where: { $0.name == name }) { return list.id }
         let list = TaskList(name: name, color: nextColor)
         lists.append(list)

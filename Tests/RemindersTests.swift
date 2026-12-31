@@ -26,7 +26,7 @@ final class RemindersTests: XCTestCase {
         var data = AppData(tasks: [task(.day(today), evening)])
         data.finish("a", today: today)
         XCTAssertEqual(days(data), [])
-        data.reopen("a")
+        data.reopen("a", today: today)
         XCTAssertEqual(days(data), [today])
     }
 

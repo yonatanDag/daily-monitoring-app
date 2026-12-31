@@ -3,17 +3,21 @@ import Foundation
 /// Every change to the tasks that has a rule behind it. The app and the widget both use these.
 extension AppData {
     /// - Parameter expected: what the caller saw. A tap on an outdated widget must not finish
-    ///   the next date of a repeating task.
+    ///   the next date of a repeating task. It finishes the date that the widget showed, also when that is a passed one.
     @discardableResult
     mutating func finish(_ id: String, today: Day, expected: Schedule? = nil) -> Bool {
         guard let index = tasks.firstIndex(where: { $0.id == id }), !tasks[index].isDone else { return false }
-        if let expected, expected != tasks[index].schedule { return false }
+        tasks[index].roll(to: today, alsoWaiting: true)
+        if let expected, expected != tasks[index].schedule {
+            return expected.day.map { tasks[index].finishMissed($0) } ?? false
+        }
 
         if let rule = tasks[index].repeats, case .day(let day) = tasks[index].schedule {
             var next = tasks[index].repeatsFrom ?? day
-            repeat { next = next + rule.days } while next <= max(day, today)
+            repeat { next = next + rule.days } while next <= max(day, today) || tasks[index].log.contains(next)
             tasks[index].repeatsFrom = nil
-            tasks[index].log = Array((tasks[index].log + [max(day, today)]).suffix(120))
+            tasks[index].addToLog(day)
+            tasks[index].earlierSteps = nil
             tasks[index].schedule = .day(next)
             // The answer belonged to this date.
             tasks[index].waiting = nil
@@ -25,13 +29,19 @@ extension AppData {
         return true
     }
 
-    /// - Parameter occurrence: the logged day to reopen, for a repeating task.
-    mutating func reopen(_ id: String, occurrence: Day? = nil) {
+    /// - Parameter occurrence: the logged day to reopen, for a repeating task. A passed day opens alone,
+    ///   and the current date stays. The newest date opens the task itself.
+    mutating func reopen(_ id: String, occurrence: Day? = nil, today: Day) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         if let occurrence {
             guard let entry = tasks[index].log.lastIndex(of: occurrence) else { return }
             tasks[index].log.remove(at: entry)
-            if let rule = tasks[index].repeats, case .day(let next) = tasks[index].schedule {
+            if !tasks[index].isDone {
+                guard let rule = tasks[index].repeats, let next = tasks[index].schedule.day, next > occurrence else { return }
+                guard occurrence + rule.days > today else {
+                    tasks[index].setMissed(occurrence, true)
+                    return
+                }
                 // It may have been done late, and must still return to its own weekday.
                 var date = tasks[index].repeatsFrom ?? next
                 while date > occurrence { date = date - rule.days }
@@ -51,6 +61,7 @@ extension AppData {
             tasks[index].waiting?.checkOn = today + 1
             return
         }
+        tasks[index].roll(to: today)
         if tasks[index].repeats != nil, tasks[index].repeatsFrom == nil {
             tasks[index].repeatsFrom = tasks[index].schedule.day
         }
@@ -64,6 +75,7 @@ extension AppData {
         if schedule.day == nil {
             tasks[index].time = nil
             tasks[index].repeats = nil
+            tasks[index].missed = nil
         }
     }
 

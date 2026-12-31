@@ -27,10 +27,6 @@ final class RenewalTests: XCTestCase {
         XCTAssertNil(Renewal.signedUntil(Data("nothing".utf8)))
     }
 
-    func testLinks() throws {
-        XCTAssertTrue(Renewal.isDone(try XCTUnwrap(Renewal.link)))
-    }
-
     func testTheCircleCountsDownToTheEnd() {
         XCTAssertEqual(Renewal.countdown(end: today + 2, today: today), [today, today + 1, today + 2, today + 3])
         XCTAssertEqual(Renewal.countdown(end: today - 3, today: today), [today])
@@ -44,11 +40,9 @@ final class RenewalTests: XCTestCase {
         XCTAssertEqual(Renewal.part(end: today + 365, today: today), 1)
     }
 
-    func testATapOnTheCircleRecordsNothing() throws {
-        let show = try XCTUnwrap(Renewal.show)
-        XCTAssertTrue(Renewal.isShow(show))
-        XCTAssertFalse(Renewal.isDone(show))
-        XCTAssertFalse(Renewal.isShow(try XCTUnwrap(Renewal.link)))
+    func testATapOnTheCircleOpensTheRenewal() throws {
+        XCTAssertTrue(Renewal.isShow(try XCTUnwrap(Renewal.show)))
+        XCTAssertFalse(Renewal.isShow(try XCTUnwrap(TaskLink.add)))
     }
 
     func testIsNotTakenForATask() {
